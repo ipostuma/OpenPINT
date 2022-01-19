@@ -225,3 +225,9 @@ def UTCP(ntcp, tcp):
 
 def foms(dose):
     return np.amax(dose), np.amin(dose), np.mean(dose)
+
+def BED(Din,Fin,ab):
+    a = 1 
+    b = ab
+    c = -Din*(ab+Din/Fin)
+    return (np.sqrt(b*b-4*a*c)-ab)/(2*a)
