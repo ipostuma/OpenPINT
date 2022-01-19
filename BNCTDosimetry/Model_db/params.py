@@ -1,0 +1,35 @@
+isoE = {
+    "invivo_HN" : { #Modelo in vivo paper PMB 2017-Reanalysis 2020
+              "alpha_r" : 0.02957, "beta_r" : 0.02957 / 10,
+              "alphaboro" : 0.331, "beta_boro" : 0.0000124,
+              "alphanth" : 0.342, "beta_nth" : 0.0000122,
+              "tof" : 34.6320, "tos" : 1.2121e+03, 
+              "pf_g" : 0.53, "ps_g" : 0.47, "pf_bnct" : 0.2,"ps_bnct" : 0.8, "time" : 30 },
+    "invitro_PV_e" : {
+              "alpha_r" : 0.54, "beta_r" : 0.005,
+              "alphaboro" : 2.49, "beta_boro" : 0,  
+              "alphanth" : 2.38, "beta_nth" : 0,  
+              "tof" : 34.6320, "tos" : 1.2121e+03, 
+              "pf_g" : 0.53, "ps_g" : 0.47, "pf_bnct" : 0.2, "ps_bnct":0.8, "time":30}, 
+    "invitro_PV_k": {
+              "alpha_r" : 0.54, "beta_r" : 0.005, # alpha_r ,beta_r
+              "alphaboro" : 2.2, "beta_boro" : 0, # alphaboro, beta_boro
+              "alphanth" : 1.6, "beta_nth" : 0, # alphanth, beta_nth
+              "tof" : 34.6320, "tos" : 1.2121e+03, # tof, tos
+              "pf_g" :0.53, "ps_g" : 0.47, "pf_bnct" : 0.2,"ps_bnct":0.8,"time":30}
+}
+
+tcp  = {
+    "Mandy_2017" : {
+        "Ar" : 0.02957,
+        "Br" : 0.002957,
+        "c1" : 22.59,
+        "c2" : 0.3345
+    },
+    "HN_Rwigema_Gonzalez": {
+        "Ar" : 0.0218,
+        "Br" : 0.00218,
+        "c1" : 2.435,
+        "c2" : 0.120
+    }
+}
