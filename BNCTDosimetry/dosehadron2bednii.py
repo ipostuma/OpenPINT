@@ -1,6 +1,6 @@
 import argparse
 import nibabel as nib
-from lib.utils import check_path
+from functions.utils import check_path
 from Model_db.models import BED
 import skimage
 import os
