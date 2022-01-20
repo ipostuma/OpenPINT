@@ -1,31 +1,11 @@
-import argparse
-import nibabel as nib
-from io.utils import check_path
-from Model_db.models import BED
-import skimage
 import os
+import sys
 
-def dose2BED(hadron_path,orig_ct_path,ab,nf,opath):
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"BNCTDosimetry"))
 
-    nib_h = nib.load(hadron_path)
-    org_shape = nib.load(orig_ct_path).shape
-    dm = skimage.transform.resize(nib_h.get_fdata(),
-                             org_shape,
-                             mode='constant',
-                             cval=0,
-                             anti_aliasing=True,
-                             preserve_range=True,
-                             order=3)
-    dm_bed = BED(dm,nf,ab)
-
-    dump = nib.Nifti1Image(dm_bed, 
-       nib_h.affine, 
-       nib_h.header)
-    b = os.path.basename(hadron_path).split(".nii")[0]
-    nib.save(dump,
-        os.path.join(opath,"{}_BED.nii.gz".format(b)))
-
-
+from dose.hadron import dose2BED
+from dose.io.utils import check_path
+import argparse
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

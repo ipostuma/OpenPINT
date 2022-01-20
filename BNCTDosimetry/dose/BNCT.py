@@ -1,15 +1,17 @@
-import argparse
-import io.read_mcnp_mesh as rmm
-from io.utils import reshape_dm, check_path, check_len
 import nibabel as nib
+import os
+import numpy as np
+from .io.utils import reshape_dm
+from .io import read_mcnp_mesh as rmm
+
+# general variables
+dose_components = ["B10","N14","n","g"]
 
 # general variables
 Tally_Number = {"B10" : 14,
                 "N14" : 24,
                 "n" : 34,
                 "g" : 44}
-
-print(Tally_Number)
 
 # get dose distribution from mesh tally output
 def get_dm(mesh_file, tally_num):
@@ -43,29 +45,15 @@ def dose_components(mesh_file_path,
 
     return dm_new
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("mesh_file_path", type=str, 
-       help="Path to the MC simulation output mesh file")
-    parser.add_argument("ct_file_path", type=str, 
-       help="Path to the original CT file")
-    parser.add_argument("sim_rejon_shape", type=int, nargs=3, 
-       help="shape off the simulated CT volume that was simulated")
-    parser.add_argument("offset", type=int, nargs=3, 
-       help="offset (i.e. lowest point) of the simulated box within the original image.")
-    parser.add_argument("-o","--ofile", type=str, 
-       help="path to output file")
-    args = parser.parse_args()
-
-    mesh_file_path = check_path(args.mesh_file_path,"mesh_file_path")
-    ct_file_path = check_path(args.ct_file_path,"ct_file_path")
-    sim_rejon_shape = tuple(check_len(args.sim_rejon_shape,3))
-    offset = check_len(args.offset,3)
-    ofile = args.ofile
-
-    dose_components(mesh_file_path,
-                    ct_file_path,
-                    sim_rejon_shape,
-                    offset,
-                    save=True,
-                    ofile=ofile)
+def sum_dose_components(f_path,f_f,tn,opath):
+    f = f_f["w"].to_numpy()
+    print(f_f[dose_components].to_numpy())
+    for c in dose_components:
+        print(c)
+        files = f_f[c].to_numpy()
+        files_path = [os.path.join(f_path,file) for file in files]
+        nib_images = [nib.load(file) for file in files_path]
+        images = np.stack([img.get_fdata() for img in nib_images],axis=-1)
+        dump = nib.Nifti1Image(np.average(images,axis=-1,weights=f)*tn, nib_images[0].affine, nib_images[0].header)
+        nib.save(dump,
+            os.path.join(opath,"{}.nii.gz".format(c)))

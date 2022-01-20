@@ -1,27 +1,12 @@
-import argparse
-import nibabel as nib
-from io.utils import check_path
 import os
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"BNCTDosimetry"))
+
+from dose.io.utils import check_path
+from dose.bnct import sum_dose_components
+import argparse
 import pandas as pd
-import numpy as np
-
-# general variables
-dose_components = ["B10","N14","n","g"]
-
-def sum_dose_components(f_path,f_f,tn,opath):
-    f = f_f["w"].to_numpy()
-    print(f_f[dose_components].to_numpy())
-    for c in dose_components:
-        print(c)
-        files = f_f[c].to_numpy()
-        files_path = [os.path.join(f_path,file) for file in files]
-        nib_images = [nib.load(file) for file in files_path]
-        images = np.stack([img.get_fdata() for img in nib_images],axis=-1)
-        dump = nib.Nifti1Image(np.average(images,axis=-1,weights=f)*tn, nib_images[0].affine, nib_images[0].header)
-        nib.save(dump,
-            os.path.join(opath,"{}.nii.gz".format(c)))
-
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
