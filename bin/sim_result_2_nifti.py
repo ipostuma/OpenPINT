@@ -4,7 +4,7 @@ import sys
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"BNCTDosimetry"))
 
 from dose.io.utils import check_path, check_len
-from dose.bnct import dose_components
+from dose.bnct import get_dose_components
 import argparse
 
 if __name__ == "__main__":
@@ -27,7 +27,7 @@ if __name__ == "__main__":
     offset = check_len(args.offset,3)
     ofile = args.ofile
 
-    dose_components(mesh_file_path,
+    get_dose_components(mesh_file_path,
                     ct_file_path,
                     sim_rejon_shape,
                     offset,

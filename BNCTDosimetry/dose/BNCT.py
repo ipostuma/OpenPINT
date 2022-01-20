@@ -18,7 +18,7 @@ def get_dm(mesh_file, tally_num):
     mcnp_mesh = rmm.read_mcnp_mesh(mesh_file,tally_num)
     return mcnp_mesh.result[0,:,:,:,0,-2]
 
-def dose_components(mesh_file_path,
+def get_dose_components(mesh_file_path,
                     ct_file_path,
                     sim_rejon_shape,
                     offset,
