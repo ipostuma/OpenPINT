@@ -87,4 +87,4 @@ def check_len(a,a_len):
     if len(a)==a_len:
         return a
     else:
-        print("Error: array parameter must be {}, {} were given.".format(len,len(l)))
+        print("Error: array parameter must be {}, {} were given.".format(a_len,len(a_len)))
