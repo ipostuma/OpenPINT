@@ -1,6 +1,6 @@
 import argparse
-import functions.read_mcnp_mesh as rmm
-from functions.utils import reshape_dm, check_path, check_len
+import io.read_mcnp_mesh as rmm
+from io.utils import reshape_dm, check_path, check_len
 import nibabel as nib
 
 # general variables

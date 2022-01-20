@@ -1,6 +1,6 @@
 import argparse
 import nibabel as nib
-from functions.utils import check_path
+from utils import check_path
 import os
 
 def subtract(mask1_path,mask2_path,opath):

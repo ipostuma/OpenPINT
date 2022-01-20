@@ -1,10 +1,9 @@
 import argparse
 import nibabel as nib
-from functions.utils import check_path
+from io.utils import check_path
 from Model_db.models import BED
 import skimage
 import os
-import numpy as np
 
 def dose2BED(hadron_path,orig_ct_path,ab,nf,opath):
 
