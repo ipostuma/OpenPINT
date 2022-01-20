@@ -3,14 +3,13 @@ import skimage.transform
 import matplotlib.pyplot as plt
 import os
 
-def writeD2BED_cvs(name,data1,f):
-    D_bed = BED(data1,f,10)
+def writeD2_cvs(name,dose,pxs):
     f = open(name,"w")
     f.write("# %s %1.5f mm3\n"%("Voxel Volume: ",pxs[0]*pxs[1]*pxs[2]))
-    f.write("# %s %1.5f mm3\n"%("Total Volume: ",2*(len(data1)+1)))
+    f.write("# %s %1.5f mm3\n"%("Total Volume: ",2*(len(dose)+1)))
     f.write("#%8s, %10s, %10s\n"%("Position","Dose Gy-e","Dose BED"))
-    for i in range(len(data1)):
-        f.write("%9i, %10.2f, %10.2f\n"%(i+1,data1[i],D_bed[i]))
+    for i in range(len(dose)):
+        f.write("%9i, %10.2f\n"%(i+1,dose[i]))
     f.close()
 
 def get_dvh(D, vol=1, print_vol = False):
