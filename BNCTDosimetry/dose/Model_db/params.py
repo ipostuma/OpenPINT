@@ -16,7 +16,13 @@ isoE = {
               "alphaboro" : 2.2, "beta_boro" : 0, # alphaboro, beta_boro
               "alphanth" : 1.6, "beta_nth" : 0, # alphanth, beta_nth
               "tof" : 34.6320, "tos" : 1.2121e+03, # tof, tos
-              "pf_g" :0.53, "ps_g" : 0.47, "pf_bnct" : 0.2,"ps_bnct":0.8,"time":30}
+              "pf_g" :0.53, "ps_g" : 0.47, "pf_bnct" : 0.2,"ps_bnct":0.8,"time":30},
+    "Dstar_isoe_brain": {       # https://doi.org/10.1016/j.apradiso.2019.109018
+              "Wf" : 17.3,      # fast weighting factor for normal brain (from Table 2 paper)
+              "Wt" : 17.3,      # thermal weighting factor for normal brain (from Table 2 paper)
+              "Wb" : 10.45,     # boron weighting factor for normal brain (from Table 2 paper)
+              "ab" : 3          # for normal brain   (paper, RICONTROLLARE)
+    }
 }
 
 tcp  = {
