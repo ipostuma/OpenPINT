@@ -17,6 +17,7 @@ scripts that:
    * evaluate ntcp
    * plot DVH
    * save data to excel file
+   * function that plots tumor dose in PTV and normal dose in the other tissues
 * evaluate combination of BNCT and Hadrontherapy
    * see points above
    * evaluate limiting organ dose considering hadrotherapy dose
