@@ -15,8 +15,6 @@ function that:
 scripts that:
 
 * evaluate BNCT treatment:
-   * find treatment time
-   * define limiting point
    * evaluate ntcp and tcp
    * plot DVH
    * save data to excel file
