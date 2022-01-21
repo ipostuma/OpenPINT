@@ -40,12 +40,20 @@ def main(plan_path, dose_max_OAR, verbose=False):
         *p_OAR,
         irr_time
     ))
+
     print("Dose components\n10B {:1.4f} Gy\n14N {:1.4f} Gy\nn {:1.4f} Gy\ng {:1.4f} Gy".format(
         patient.dose["B10"].get_fdata()[p_OAR][0]*irr_time*30,
         patient.dose["N14"].get_fdata()[p_OAR][0]*irr_time,
         patient.dose["n"].get_fdata()[p_OAR][0]*irr_time,
         patient.dose["g"].get_fdata()[p_OAR][0]*irr_time,
     ))
+
+    patient.get_isoeffective_dose(52.5,2,"invivo_HN")
+
+    tcp_dict = patient.get_TCP("HN_Rwigema_Gonzalez")
+
+    for k,v in tcp_dict.items():
+        print("{:<28} : {:1.4f}".format(k,v))
 
     return 0
 

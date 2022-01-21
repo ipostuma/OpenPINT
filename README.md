@@ -9,13 +9,12 @@ All these functions are defined in jupyter notebooks. Anyhow, to allow a systema
 function that:
 
 * find dose limiting point for BNCT + hadrontherapy
-* function that evaluates tcp from mask + isoeffective dose matrix
 * function that evaluate ntcp from mask + isoeffective dose
 
 scripts that:
 
 * evaluate BNCT treatment:
-   * evaluate ntcp and tcp
+   * evaluate ntcp
    * plot DVH
    * save data to excel file
 * evaluate combination of BNCT and Hadrontherapy

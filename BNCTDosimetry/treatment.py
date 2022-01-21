@@ -1,7 +1,10 @@
 import nibabel as nib
-from dose.Model_db.models import sum_doses
+from dose.Model_db.models import sum_doses, isoE, TCP
+from dose.Model_db.params import isoE as isoE_params
+from dose.Model_db.params import tcp as tcp_params
 import os
 import numpy as np
+import matplotlib.pyplot as plt
 
 dose_components = ["B10", "N14", "n", "g"]
 
@@ -34,10 +37,12 @@ class Plan:
         self.HOM  = get_nifty_from_dict(HOM_nifty_path_list)
         # ORGAN AT RISK
         self.OAR  = nib.load(OAR_nifty_path_list)
+        self.VoxelVol = self.img.header["pixdim"][1]*self.img.header["pixdim"][2]*self.img.header["pixdim"][3]*1e-3
         self.point_dose_max_OAR = None
         self.dep_dose = None
         self.dose_max_OAR = None
         self.irradiation_time = None
+        self.dose_isoE = None
 
     def verbose(self):
         for k,v in self.dose.items():
@@ -81,4 +86,123 @@ class Plan:
             self.dep_dose = self.get_dep_dose()
         self.irradiation_time = (dose_max_OAR / self.dep_dose[self.point_dose_max_OAR])[0]
         return self.irradiation_time
+
+    def get_isoeffective_dose(self, b_conc, n, RB_param):
+        """
+        b_conc is the mean boron concentration in the tumor
+        n number of treatment sessions
+        RB_param is a string which recals the parameters to be used to copute the IsoE dose
+        """
+        if RB_param not in list(isoE_params.keys()):
+            print("Error: radiobiological parameters are not in the DB")
+            print("       add the parameters in params.py file, or use one of these:")
+            print(list(isoE_params.keys()))
+            return 1
         
+        if self.dose_isoE is None:
+            self.dose_isoE = isoE(self.dose["B10"].get_fdata(),
+                                  self.dose["N14"].get_fdata(),
+                                  self.dose["n"].get_fdata(),
+                                  self.dose["g"].get_fdata(),
+                                  b_conc,
+                                  self.irradiation_time*n,
+                                  **isoE_params[RB_param])
+
+        return self.dose_isoE
+
+    def get_TCP(self, RB_param, PTV=True, GTV=True):
+        if RB_param not in list(tcp_params.keys()):
+            print("Error: radiobiological parameters are not in the DB")
+            print("       add the parameters in params.py file, or use one of these:")
+            print(list(tcp_params.keys()))
+            return 1
+        if self.dose_isoE is None:
+            print("Error: no isoeffective dose was computed")
+            return 1
+        tcp_dict = {}
+        if PTV:
+            for k,v in self.PTV.items():
+                tcp_dict[k] = TCP(self.dose_isoE[v.get_fdata()==1],
+                                self.VoxelVol,
+                                **tcp_params[RB_param])
+        if GTV:
+            for k,v in self.GTV.items():
+                tcp_dict[k] = TCP(self.dose_isoE[v.get_fdata()==1],
+                                self.VoxelVol,
+                                **tcp_params[RB_param])
+
+        plot_dose(self.dose_isoE,
+                  self.img.get_fdata(),
+                  self.PTV)
+        return tcp_dict
+
+def bbox_3D(img):
+    """
+    Get the BB coordinates from the BB mask generated in matlab
+    """
+    x = np.any(img!= np.min(img), axis=(1, 2))
+    y = np.any(img!= np.min(img), axis=(0, 2))
+    z = np.any(img!= np.min(img), axis=(0, 1))
+
+    xmin, xmax = np.where(x)[0][[0, -1]]
+    ymin, ymax = np.where(y)[0][[0, -1]]
+    zmin, zmax = np.where(z)[0][[0, -1]]
+
+    return np.array([[xmin, xmax], 
+                     [ymin, ymax], 
+                     [zmin, zmax]])
+        
+def plot_dose(dose,img,mask_dict):
+
+    x_dim, y_dim, z_dim = dose.shape
+
+    average = list()
+    masks = {}
+    for k,v in mask_dict.items():
+        masks[k] = v.get_fdata()
+        bb = bbox_3D(masks[k])
+        average.append(np.average(bb,axis=-1))
+
+    xm, ym, zm = np.average(np.array(average),axis=0).astype(np.int)
+
+    yz_corr = z_dim / y_dim
+    xz_corr = z_dim / x_dim
+    xy_corr = y_dim / x_dim
+
+    vmin = dose.min()
+    vmax = dose.max()
+    vmean= dose.mean()
+    vstd = dose.std()
+
+    levels = np.linspace(30, 90, num=6)
+
+    fig, ax = plt.subplots(1,3,figsize=(16,9))
+    fig.suptitle("Dose distribution")
+
+    ax[0].set_title("x pos {}".format(xm))
+    ax[0].imshow(img[xm], aspect=yz_corr,cmap="gray")
+    CS = ax[0].contour(dose[xm]/vmax*100,levels,cmap="Wistia")
+    for k,v in masks.items(): 
+        ax[0].imshow(np.ma.masked_where(v[xm]<1,v[xm]),aspect=yz_corr,alpha=0.5, label=k)
+    ax[0].clabel(CS, inline=True, fontsize=10)
+
+    ax[1].set_title("y pos {}".format(ym))
+    ax[1].imshow(img[:,ym], aspect=xz_corr,cmap="gray")
+    CS = ax[1].contour(dose[:,ym]/vmax*100,levels,cmap="Wistia")
+    for k,v in masks.items(): 
+        ax[1].imshow(np.ma.masked_where(v[:,ym]<1,v[:,ym]), aspect=xz_corr,alpha=0.5, label=k)
+    ax[1].clabel(CS, inline=True, fontsize=10)
+
+    ax[2].set_title("z pos {}".format(zm))
+    ax[2].imshow(img[...,zm], aspect=xy_corr,cmap="gray")
+    CS = ax[2].contour(dose[...,zm]/vmax*100,levels,cmap="Wistia")
+    for k,v in masks.items(): 
+        ax[2].imshow(np.ma.masked_where(v[...,zm]<1,v[...,zm]), aspect=xy_corr,alpha=0.5, label=k)
+    ax[2].clabel(CS, inline=True, fontsize=10)
+
+    for a in ax:
+        a.axis("off")
+
+    plt.show()
+    plt.close()
+
