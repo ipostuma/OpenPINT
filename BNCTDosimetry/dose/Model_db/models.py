@@ -204,22 +204,6 @@ def NTCP(b,
 
     return ntcp_isoe
 
-# def erf(x):
-#     # erf(x) = 2/sqrt(pi) * integrate(from=0, to=x, e^-(t^2) ) dt
-#     # with using Taylor expansion, 
-#     #        = 2/sqrt(pi) * sigma(n=0 to +inf, ((-1)^n * x^(2n+1))/(n! * (2n+1)))
-#     # calculationg n=0 to 50 bellow (note that inside sigma equals x when n = 0, and 50 may be enough)
-#     m = np.float64(1.00)
-#     s = np.float64(1.00)
-#     sum = np.float64(x * 1.0)
-#     for i in range(1,50):
-#         m *= i
-#         s *= -1
-#         print(sum)
-#         sum += (s * np.power(x, 2.0 * i + 1.0)) / (m * (2.0 * i + 1.0))
-    
-#     return 2 * sum / np.sqrt(np.pi)
-
 def UTCP(ntcp, tcp):
     return tcp * (1 - ntcp)
 
@@ -234,3 +218,49 @@ def BED(Din,Fin,ab):
     b = ab
     c = -Din*(ab+Din/Fin)
     return (np.sqrt(b*b-4*a*c)-ab)/(2*a)
+
+# -------------------------------------------
+# Normal Tissue IsoEffective dose calculation
+# -------------------------------------------
+#
+# ref. from Pedrosa et al., 
+# "A simple approximation for the evaluation of 
+# the photon iso-effective dose in Boron Neutron 
+# Capture Therapy based on dose-independent 
+# weighting factors"
+# 
+# https://doi.org/10.1016/j.apradiso.2019.109018
+#
+
+def Dstar(B10,N14,n,g,Wf,Wt,Wb,ab):
+    return Wf*n+Wt*N14+(g+g**2/ab)+Wb*B10
+
+def Disoe_ht_single(B10,N14,n,g,
+    Wf = 17.3,      # fast weighting factor for normal brain (from Table 2 paper)
+    Wt = 17.3,      # thermal weighting factor for normal brain (from Table 2 paper)
+    Wb = 10.45,     # boron weighting factor for normal brain (from Table 2 paper)
+    ab = 3):        # for normal brain   (paper, RICONTROLLARE)
+    d = Dstar(B10,N14,n,g,Wf,Wt,Wb,ab)
+    return (ab/2*(-1+(1+4*d/ab)**(1/2)))
+
+def Disoe_ht_fraction(B10,N14,n,g,nf,
+    Wf = 17.3,      # fast weighting factor for normal brain (from Table 2 paper)
+    Wt = 17.3,      # thermal weighting factor for normal brain (from Table 2 paper)
+    Wb = 10.45,     # boron weighting factor for normal brain (from Table 2 paper)
+    ab = 3):        # for normal brain   (paper, RICONTROLLARE)
+    d = Dstar(B10,N14,n,g,Wf,Wt,Wb,ab)
+    df = d/nf
+    return d/(1+df/ab)
+
+# -------------------------------------------
+#
+# WARNING
+# 
+#
+# The healthy tissue (ht) model has to be 
+# checked please refer to the publication 
+# for further details.
+#
+# This will be improved in the near future
+#
+# -------------------------------------------
