@@ -1,19 +1,20 @@
 import numpy as np
 from math import erf
 
-#B10  = 15  # Boron 10 Concentration ppm
-#tir  = 60  # Irradiation Time in minutes
-#TBR  = 3.5 # TumorBoronRatio
-#vol  = 1 # VoxelVolume cm3
-#MBR  = 2 # boronMucosaRatio
-#MBD  = 0.002  # MucosaBoronDose Gy/min/ppm
-#MND  = 0.0054 # MucosaNitrogenDose Gy/min
-#MSD  = 0.0013 # MucosaScatteringDose Gy/min
-#MGD  = 0.024  # MucosaGammaDose Gy/min
-
-#B10Tumor  = B10 * TBR
-#B10Mucosa = B10 * MBR
-
+#
+# B10  = 15  # Boron 10 Concentration ppm
+# tir  = 60  # Irradiation Time in minutes
+# TBR  = 3.5 # TumorBoronRatio
+# vol  = 1 # VoxelVolume cm3
+# MBR  = 2 # boronMucosaRatio
+# MBD  = 0.002  # MucosaBoronDose Gy/min/ppm
+# MND  = 0.0054 # MucosaNitrogenDose Gy/min
+# MSD  = 0.0013 # MucosaScatteringDose Gy/min
+# MGD  = 0.024  # MucosaGammaDose Gy/min
+#
+# B10Tumor  = B10 * TBR
+# B10Mucosa = B10 * MBR
+#
 #
 # Dose matrix composed like this
 # DB in Gy/min/ppm, boron dose per ppm
@@ -21,10 +22,6 @@ from math import erf
 # Dn in Gy/min, fast neutron dose
 # Dg in Gy/min, photon dose
 #
-# doses.shape = (N,4) where 4 are the components and N are the number of voxels
-# ex -> doses = [...,[...],
-#                DBi,DNi,Dni,Dgi
-#                [...],...] 
 
 def Dw(DB, DN, Dn, Dg, B10Tumor, tir, rbe_boro = 3.8, rbe_thn = 3.2, rbe_fastn = 3.2, rbe_g = 1):
     # Computed weighted dose as
