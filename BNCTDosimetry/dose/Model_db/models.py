@@ -240,14 +240,18 @@ def Disoe_ht_single(B10,N14,n,g,
     d = Dstar(B10,N14,n,g,Wf,Wt,Wb,ab)
     return (ab/2*(-1+(1+4*d/ab)**(1/2)))
 
-def Disoe_ht_fraction(B10,N14,n,g,nf,
+#
+# isoeffective dose to a fractionated treatment 
+#
+def Disoe_ht_fraction(B10,N14,n,g,
     Wf = 17.3,      # fast weighting factor for normal brain (from Table 2 paper)
     Wt = 17.3,      # thermal weighting factor for normal brain (from Table 2 paper)
     Wb = 10.45,     # boron weighting factor for normal brain (from Table 2 paper)
     ab = 3):        # for normal brain   (paper, RICONTROLLARE)
     d = Dstar(B10,N14,n,g,Wf,Wt,Wb,ab)
-    df = d/nf
-    return d/(1+df/ab)
+    dp = 2
+    n = d / (dp * (1+dp/ab))
+    return n*dp
 
 # -------------------------------------------
 #

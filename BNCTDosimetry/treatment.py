@@ -1,48 +1,55 @@
+from re import I
 import nibabel as nib
-from dose.Model_db.models import sum_doses, isoE, TCP
+from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_fraction, Disoe_ht_single
 from dose.Model_db.params import isoE as isoE_params
 from dose.Model_db.params import tcp as tcp_params
 import os
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 
 dose_components = ["B10", "N14", "n", "g"]
 
-def get_nifty_from_dict(nib_path_list):
+def get_nifty_from_list(nib_path_list):
     names = { os.path.basename(n).split(".nii")[0]:n for n in nib_path_list}
     return { k:nib.load(v) for k,v in names.items()}
 
+def get_nifty_from_dict(nib_path_dict):
+    return { k:nib.load(v) for k,v in nib_path_dict.items()}
+
+def get_masknboron_dict(input_dict):
+    boron_dict = { os.path.basename(v).split(".nii")[0] : input_dict["boron"][k] for k,v in input_dict["path"].items()}
+    nib_dict = {os.path.basename(v).split(".nii")[0] : nib.load(v) for k,v in input_dict["path"].items()}
+    return nib_dict, boron_dict
+
+def get_OAR_masknboron_dict(input_dict):
+    max_dose_dict = { os.path.basename(v).split(".nii")[0] : input_dict["max_dose"][k] for k,v in input_dict["path"].items()}
+    return *get_masknboron_dict(input_dict), max_dose_dict
+
+def get_BNCTdose_dict(input_dict):
+    dose = { k:nib.load(v) for k,v in input_dict.items()}
+    return dose
+
 class Plan:
-    def __init__(self, 
-            B10_dose_nifty_path,
-            N14_dose_nifty_path,
-            n_dose_nifty_path,
-            g_dose_nifty_path,
-            ct_nifty_path,
-            GTV_nifty_path_list,
-            CTV_nifty_path_list,
-            PTV_nifty_path_list,
-            HOM_nifty_path_list,
-            OAR_nifty_path_list):
-        self.dose = {}
-        self.dose[dose_components[0]] = nib.load(B10_dose_nifty_path)
-        self.dose[dose_components[1]] = nib.load(N14_dose_nifty_path)
-        self.dose[dose_components[2]] = nib.load(n_dose_nifty_path)
-        self.dose[dose_components[3]] = nib.load(g_dose_nifty_path)
-        self.img  = nib.load(ct_nifty_path)
-        self.GTV  = get_nifty_from_dict(GTV_nifty_path_list)
-        self.CTV  = get_nifty_from_dict(CTV_nifty_path_list)
-        self.PTV  = get_nifty_from_dict(PTV_nifty_path_list)
+    def __init__(self, plan_path, dose_max_OAR=None):
+        self.plan_path = plan_path
+        self.dose = get_BNCTdose_dict(pd.read_excel(plan_path, sheet_name='bnct', index_col=0).to_dict()["path"])
+        self.img   = nib.load(pd.read_excel(plan_path, sheet_name='ct')["path"].tolist()[0])
+        self.GTV, self.GTV_boron  = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
+        self.CTV, self.CTV_boron  = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='CTV').to_dict())
+        self.PTV, self.PTV_boron  = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='PTV').to_dict())
         # Healthy Organs Masks
-        self.HOM  = get_nifty_from_dict(HOM_nifty_path_list)
+        self.HOM, self.HOM_boron = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
         # ORGAN AT RISK
-        self.OAR  = nib.load(OAR_nifty_path_list)
+        self.OAR, self.OAR_boron, self.dose_max_OAR = get_OAR_masknboron_dict(pd.read_excel(plan_path, sheet_name='OAR').to_dict())
         self.VoxelVol = self.img.header["pixdim"][1]*self.img.header["pixdim"][2]*self.img.header["pixdim"][3]*1e-3
+        
         self.point_dose_max_OAR = None
-        self.dep_dose = None
-        self.dose_max_OAR = None
+        self.point_dose_rate_OAR = None
         self.irradiation_time = None
         self.dose_isoE = None
+
+        self.set_irradiation_time()
 
     def verbose(self):
         for k,v in self.dose.items():
@@ -56,43 +63,61 @@ class Plan:
             print("PTV[\"{}\"].shape : ({}, {}, {})".format(k,*v.shape))
         for k,v in self.HOM.items():
             print("HOM[\"{}\"].shape : ({}, {}, {})".format(k,*v.shape))
-        print("OAR.shape : ({}, {}, {})".format(*self.OAR.shape))
+        for k,v in self.OAR.items():
+            print("OAR[\"{}\"].shape : ({}, {}, {})".format(k,*v.shape))
 
-    def get_dep_dose(self):
+    def get_dep_dose(self,boron_conc):
         dep_dose = sum_doses(self.dose["B10"].get_fdata(),
                              self.dose["N14"].get_fdata(),
                              self.dose["n"].get_fdata(),
                              self.dose["g"].get_fdata(),
-                             30)
+                             boron_conc)
         return dep_dose
 
-    def get_high_dose_point_OAR(self):
-        if not self.dep_dose:
-            self.dep_dose = self.get_dep_dose()
-        dep_dose_OAR = np.zeros(self.dep_dose.shape)
-        dep_dose_OAR[self.OAR.get_fdata()==1]=self.dep_dose[self.OAR.get_fdata()==1]
-        self.point_dose_max_OAR = np.where(dep_dose_OAR == np.amax(dep_dose_OAR))
-        return self.point_dose_max_OAR
+    def get_dose_rate_OAR(self):
+        self.point_dose_max_OAR = {}
+        self.point_dose_rate_OAR = {}
+        for k,v in self.OAR.items():
+            dep_dose = self.get_dep_dose(self.OAR_boron[k])
+            self.point_dose_max_OAR[k] = np.where((dep_dose == np.amax(dep_dose)) & (v.get_fdata()==1) )
+            self.point_dose_rate_OAR[k] = dep_dose[self.point_dose_max_OAR[k]][0]
+        return self.point_dose_rate_OAR
 
-    def get_irradiation_time(self, dose_max_OAR, point=None, dep_dose=None):
-        self.dose_max_OAR = dose_max_OAR
-        if point is not None:
-            self.point_dose_max_OAR = point
-        elif self.point_dose_max_OAR is None:
-            self.point_dose_max_OAR = self.get_high_dose_point_OAR()
-        if dep_dose is not None:
-            self.dep_dose = dep_dose
-        elif self.dep_dose is None:
-            self.dep_dose = self.get_dep_dose()
-        self.irradiation_time = (dose_max_OAR / self.dep_dose[self.point_dose_max_OAR])[0]
-        return self.irradiation_time
+    def set_irradiation_time(self):
+        self.irradiation_time = {}
+        if self.point_dose_rate_OAR is None:
+            self.get_dose_rate_OAR()
+        for k,v in self.point_dose_rate_OAR.items():
+            self.irradiation_time[k] = self.dose_max_OAR[k] / v
+    
+    def get_irradiation_time(self,RB_params="lip_mucosa"):
+        if self.irradiation_time is None:
+            print("Error: get irradiation time first")
+            return 0
+        irr_time = 1e9
+        oar_name = ""
+        oar_point = None
+        for k,v in self.irradiation_time.items():
+            if v < irr_time:
+                oar_name = k
+                irr_time = v
+                oar_point = self.point_dose_max_OAR[k]
+        dose_isoe = isoE(self.dose["B10"].get_fdata()[oar_point],
+                         self.dose["N14"].get_fdata()[oar_point],
+                         self.dose["n"].get_fdata()[oar_point],
+                         self.dose["g"].get_fdata()[oar_point],
+                         self.OAR_boron[oar_name],
+                         irr_time,
+                         **isoE_params[RB_params])
+        return irr_time, oar_name, oar_point, dose_isoe[0]
 
-    def get_isoeffective_dose(self, b_conc, n, RB_param):
+    def set_isoeffective_dose(self, b_conc, n, RB_param):
         """
         b_conc is the mean boron concentration in the tumor
         n number of treatment sessions
         RB_param is a string which recals the parameters to be used to copute the IsoE dose
         """
+        irr_time, _, _, _ =self.get_irradiation_time()
         if RB_param not in list(isoE_params.keys()):
             print("Error: radiobiological parameters are not in the DB")
             print("       add the parameters in params.py file, or use one of these:")
@@ -105,12 +130,57 @@ class Plan:
                                   self.dose["n"].get_fdata(),
                                   self.dose["g"].get_fdata(),
                                   b_conc,
-                                  self.irradiation_time*n,
+                                  irr_time*n,
                                   **isoE_params[RB_param])
 
+    def get_isoeffective_dose(self, b_conc=None, n=None, RB_param=None):
+        if b_conc is  None:
+            b_conc=52.5
+            print("Warning: Isoeffective boron concentration was automatically set to 52.5")
+        if n is None:
+            n=2
+            print("Warning: treatment sessiones are set to 2 for isoefective dose calculations")
+        if RB_param is None:
+            RB_param = "invivo_HN"
+            print("Warning: invivo_HN radiobiological parameters are set for isoeffective dose calculations.")
+        self.set_isoeffective_dose(b_conc,n,RB_param)
         return self.dose_isoE
 
-    def get_TCP(self, RB_param, PTV=True, GTV=True):
+    def get_isoeffective_dose_dict(self,verbose=False):
+        dose_dict = {}
+        if self.dose_isoE is None:
+            self.get_isoeffective_dose()
+        for k,v in self.PTV.items():
+            mask = v.get_fdata()
+            dose_dict[k] = self.dose_isoE[mask == 1]
+            if verbose:
+                print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
+        for k,v in self.GTV.items():
+            mask = v.get_fdata()
+            dose_dict[k] = self.dose_isoE[mask == 1]
+            if verbose:
+                print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
+        return dose_dict
+    
+    def get_isoeffective_HT_dict(self,verbose=False):
+        ht_isoe_dict = {}
+        irr_time, _, _, _ =self.get_irradiation_time()
+        for k,v in self.HOM.items():
+            mask = v.get_fdata()
+            ht_isoe_dict[k]=Disoe_ht_single(
+                self.dose["B10"].get_fdata()[mask==1]*self.HOM_boron[k]*irr_time,
+                self.dose["N14"].get_fdata()[mask==1]*irr_time,
+                self.dose["n"].get_fdata()[mask==1]*irr_time,
+                self.dose["g"].get_fdata()[mask==1]*irr_time
+            )
+            if verbose:
+                print("Computing isoeffective HT dose for: {:>25}\nmax DisoE : {:>10.4f}".format(k,ht_isoe_dict[k].max()))
+        return ht_isoe_dict
+
+    def get_TCP(self, RB_param = None, PTV=True, GTV=True, plot=False):
+        if RB_param is None:
+            print("Warning: for TCP calculation the default parameters are HN_Rwigema_Gonzalez")
+            RB_param = "HN_Rwigema_Gonzalez"
         if RB_param not in list(tcp_params.keys()):
             print("Error: radiobiological parameters are not in the DB")
             print("       add the parameters in params.py file, or use one of these:")
@@ -118,7 +188,7 @@ class Plan:
             return 1
         if self.dose_isoE is None:
             print("Error: no isoeffective dose was computed")
-            return 1
+            self.get_isoeffective_dose()
         tcp_dict = {}
         if PTV:
             for k,v in self.PTV.items():
@@ -130,10 +200,10 @@ class Plan:
                 tcp_dict[k] = TCP(self.dose_isoE[v.get_fdata()==1],
                                 self.VoxelVol,
                                 **tcp_params[RB_param])
-
-        plot_dose(self.dose_isoE,
-                  self.img.get_fdata(),
-                  self.PTV)
+        if plot:
+            plot_dose(self.dose_isoE,
+                    self.img.get_fdata(),
+                    self.PTV)
         return tcp_dict
 
 def bbox_3D(img):

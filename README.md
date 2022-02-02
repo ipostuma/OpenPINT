@@ -8,6 +8,7 @@ All these functions are defined in jupyter notebooks. Anyhow, to allow a systema
 
 function that:
 
+* import file with dose
 * find dose limiting point for BNCT + hadrontherapy
 * function that evaluate ntcp from mask + isoeffective dose
 

@@ -6,54 +6,47 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 from dose.io.utils import check_path
 from treatment import Plan
 import argparse
-import pandas as pd
 
-def main(plan_path, dose_max_OAR, verbose=False):
 
-    bnct = pd.read_excel(plan_path, sheet_name='bnct')["path"].tolist()
-    ct = pd.read_excel(plan_path, sheet_name='ct')["path"].tolist()[0]
-    GTV = pd.read_excel(plan_path, sheet_name='GTV')["path"].tolist()
-    CTV = pd.read_excel(plan_path, sheet_name='CTV')["path"].tolist()
-    PTV = pd.read_excel(plan_path, sheet_name='PTV')["path"].tolist()
-    HOM = pd.read_excel(plan_path, sheet_name='HOM')["path"].tolist()
-    OAR = pd.read_excel(plan_path, sheet_name='OAR')["path"].tolist()[0]
 
-    patient = Plan(bnct[0],
-            bnct[1],
-            bnct[2],
-            bnct[3],
-            ct,
-            GTV,
-            CTV,
-            PTV,
-            HOM,
-            OAR)
+def main(plan_path, verbose=False):
+    patient = Plan(plan_path)
 
     if verbose:
         patient.verbose()
 
-    p_OAR = patient.get_high_dose_point_OAR()
-    irr_time = patient.get_irradiation_time(dose_max_OAR)
+    irr_time, oar, poar = patient.get_irradiation_time()
 
-    print("maximum dose of {} Gy\nreached in ({}, {}, {})\nin {:1.4f} min".format(
-        dose_max_OAR,
-        *p_OAR,
+    print("maximum dose of {} reached in {}\nreached in {:1.4f} min".format(
+        patient.dose_max_OAR[oar],
+        oar,
         irr_time
     ))
-
-    print("Dose components\n10B {:1.4f} Gy\n14N {:1.4f} Gy\nn {:1.4f} Gy\ng {:1.4f} Gy".format(
-        patient.dose["B10"].get_fdata()[p_OAR][0]*irr_time*30,
-        patient.dose["N14"].get_fdata()[p_OAR][0]*irr_time,
-        patient.dose["n"].get_fdata()[p_OAR][0]*irr_time,
-        patient.dose["g"].get_fdata()[p_OAR][0]*irr_time,
+    
+    print("Dose components [Gy]")
+    print("{:>10} {:>10} {:>10} {:>10}".format("B10","N14","n","g"))
+    print("{:10.4f} {:10.4f} {:10.4f} {:10.4f}".format(
+        patient.dose["B10"].get_fdata()[poar][0]*irr_time*30,
+        patient.dose["N14"].get_fdata()[poar][0]*irr_time,
+        patient.dose["n"].get_fdata()[poar][0]*irr_time,
+        patient.dose["g"].get_fdata()[poar][0]*irr_time,
     ))
 
-    patient.get_isoeffective_dose(52.5,2,"invivo_HN")
+    isoe = patient.get_isoeffective_dose(52.5,2,"invivo_HN")
 
-    tcp_dict = patient.get_TCP("HN_Rwigema_Gonzalez")
+    print("Maximum isoeffective dose {:1.4f} GyIsoE".format(isoe.max()))
+
+    isoe_dict = patient.get_isoeffective_dose_dict(verbose=True)
+
+    tcp_dict = patient.get_TCP("HN_Rwigema_Gonzalez", plot=False)
 
     for k,v in tcp_dict.items():
         print("{:<28} : {:1.4f}".format(k,v))
+
+    hom_dict = patient.get_isoeffective_HT_dict(verbose=True)
+
+    #for k,v in hom_dict.items():
+    #    print("{:<28} : {:1.4f}".format(k,v.max()*irr_time))
 
     return 0
 
@@ -70,4 +63,4 @@ if __name__ == "__main__":
     if args.dose_max_OAR:
         dose_max_OAR = args.dose_max_OAR
 
-    main(plan_path, dose_max_OAR)
+    main(plan_path)
