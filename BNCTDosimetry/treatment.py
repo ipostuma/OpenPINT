@@ -1,8 +1,10 @@
 from re import I
 import nibabel as nib
-from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_fraction, Disoe_ht_single
+from skimage.transform import resize
+from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_single, BED
 from dose.Model_db.params import isoE as isoE_params
 from dose.Model_db.params import tcp as tcp_params
+from dose.io.utils import get_dvh
 import os
 import numpy as np
 import matplotlib.pyplot as plt
@@ -17,34 +19,201 @@ def get_nifty_from_list(nib_path_list):
 def get_nifty_from_dict(nib_path_dict):
     return { k:nib.load(v) for k,v in nib_path_dict.items()}
 
-def get_masknboron_dict(input_dict):
-    boron_dict = { os.path.basename(v).split(".nii")[0] : input_dict["boron"][k] for k,v in input_dict["path"].items()}
+def get_mask_dict(input_dict):
     nib_dict = {os.path.basename(v).split(".nii")[0] : nib.load(v) for k,v in input_dict["path"].items()}
-    return nib_dict, boron_dict
+    return nib_dict
+
+def get_boron_dict(input_dict):
+    boron_dict = { os.path.basename(v).split(".nii")[0] : input_dict["boron"][k] for k,v in input_dict["path"].items()}
+    return boron_dict
 
 def get_OAR_masknboron_dict(input_dict):
     max_dose_dict = { os.path.basename(v).split(".nii")[0] : input_dict["max_dose"][k] for k,v in input_dict["path"].items()}
-    return *get_masknboron_dict(input_dict), max_dose_dict
+    return get_mask_dict(input_dict), get_boron_dict(input_dict), max_dose_dict
 
 def get_BNCTdose_dict(input_dict):
     dose = { k:nib.load(v) for k,v in input_dict.items()}
     return dose
 
+def get_Hadrondose_dict(input_dict,img,verbose=False):
+    dose = { k:nib.load(v) for k,v in input_dict["path"].items() }
+    fractions = { k:v for k,v in input_dict["fractions"].items() }
+    for k,v in dose.items():
+        if v.shape != img.shape:
+            print("dose ",k," needs to be resampled")
+            if verbose:
+                print("old shape: ",dose[k].shape)
+                print("dose min: ",dose[k].get_fdata().min())
+                print("dose mean: ",dose[k].get_fdata().mean())
+                print("dose max: ",dose[k].get_fdata().max())
+                plt.hist(dose[k].get_fdata().ravel())
+                plt.show()
+                plt.close()
+            dose[k] = nib.Nifti1Image(
+                resize(v.get_fdata(),
+                    img.shape,
+                    mode='constant',
+                    cval=0,
+                    anti_aliasing=True,
+                    preserve_range=True,
+                    order=3), 
+                img.affine, 
+                img.header
+                )
+            if verbose:
+                print("new shape: ",dose[k].shape)
+                print("dose min: ",dose[k].get_fdata().min())
+                print("dose mean: ",dose[k].get_fdata().mean())
+                print("dose max: ",dose[k].get_fdata().max())
+                plt.hist(dose[k].get_fdata().ravel())
+                plt.show()
+                plt.close()
+    return dose,fractions
+
 class Plan:
-    def __init__(self, plan_path, dose_max_OAR=None):
+    def __init__(self,plan_path):
         self.plan_path = plan_path
-        self.dose = get_BNCTdose_dict(pd.read_excel(plan_path, sheet_name='bnct', index_col=0).to_dict()["path"])
         self.img   = nib.load(pd.read_excel(plan_path, sheet_name='ct')["path"].tolist()[0])
-        self.GTV, self.GTV_boron  = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
-        self.CTV, self.CTV_boron  = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='CTV').to_dict())
-        self.PTV, self.PTV_boron  = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='PTV').to_dict())
+        self.VoxelVol = self.img.header["pixdim"][1]*self.img.header["pixdim"][2]*self.img.header["pixdim"][3]*1e-3
+        # get important masks
+        self.GTV  = get_mask_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
+        self.CTV  = get_mask_dict(pd.read_excel(plan_path, sheet_name='CTV').to_dict())
+        self.PTV  = get_mask_dict(pd.read_excel(plan_path, sheet_name='PTV').to_dict())
         # Healthy Organs Masks
-        self.HOM, self.HOM_boron = get_masknboron_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
+        self.HOM = get_mask_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
+
+class Combination(Plan):
+    def __init__(self,BNCT_plan_path, C12_plan_path, c12_treatment):
+        Plan.__init__(self,BNCT_plan_path)
+        BNCT_plan = BNCT(BNCT_plan_path)
+        C12_plan = Hadron(C12_plan_path)
+        self.dose = BNCT_plan.get_isoeffective_dose(n=1) + C12_plan.dose_BED[c12_treatment]
+
+    def get_TCP(self, RB_param = None, PTV=True, GTV=True, plot=False):
+        if RB_param is None:
+            print("Warning: for TCP calculation the default parameters are HN_Rwigema_Gonzalez")
+            RB_param = "HN_Rwigema_Gonzalez"
+        if RB_param not in list(tcp_params.keys()):
+            print("Error: radiobiological parameters are not in the DB")
+            print("       add the parameters in params.py file, or use one of these:")
+            print(list(tcp_params.keys()))
+            return 1
+        tcp_dict = {}
+        if PTV:
+            for k,v in self.PTV.items():
+                tcp_dict[k] = TCP(self.dose[v.get_fdata()==1],
+                                self.VoxelVol,
+                                **tcp_params[RB_param])
+        if GTV:
+            for k,v in self.GTV.items():
+                tcp_dict[k] = TCP(self.dose[v.get_fdata()==1],
+                                self.VoxelVol,
+                                **tcp_params[RB_param])
+        if plot:
+            plot_dose(self.dose,
+                    self.img.get_fdata(),
+                    self.PTV)
+        return tcp_dict
+
+    def get_HT_dvh(self):
+        dvh_dict = {}
+        for k,v in self.HOM.items():
+            print("computing dvh in mask ",k)
+            dvh_dict[k] = get_dvh(
+                    self.dose[v.get_fdata()==1], 
+                    vol=self.VoxelVol, 
+                    print_vol = False)
+        return dvh_dict
+
+
+class Hadron(Plan):
+    def __init__(self,plan_path):
+        Plan.__init__(self,plan_path)
+        self.dose, self.fractions = get_Hadrondose_dict(pd.read_excel(plan_path, sheet_name='dose', index_col=0).to_dict(),
+            self.img)
+        self.dose_BED = { k: BED(v.get_fdata(),
+                                 self.fractions[k],
+                                 10) for k,v in self.dose.items()}
+
+    def get_BED_dose_dict(self,verbose=False):
+        dose_dict = {}
+        for k1,v1 in self.dose_BED.items():
+            dose_dict[k1] = {}
+            for k2,v2 in self.HOM.items():
+                mask = v2.get_fdata()
+                dose_dict[k1][k2] = v1[mask == 1]
+                if verbose:
+                    print(k1,": IsoE max in {:<20} is {:1.4f} GyIsoe".format(k2,dose_dict[k1][k2].max()))
+            for k2,v2 in self.PTV.items():
+                mask = v2.get_fdata()
+                dose_dict[k1][k2] = v1[mask == 1]
+                if verbose:
+                    print(k1,": IsoE max in {:<20} is {:1.4f} GyIsoe".format(k2,dose_dict[k1][k2].max()))
+            for k2,v2 in self.GTV.items():
+                mask = v2.get_fdata()
+                dose_dict[k1][k2] = v1[mask == 1]
+                if verbose:
+                    print(k1,": IsoE max in {:<20} is {:1.4f} GyIsoe".format(k2,dose_dict[k1][k2].max()))
+        return dose_dict
+
+    def get_TCP(self, RB_param = None, PTV=True, GTV=True, plot=False):
+        if RB_param is None:
+            print("Warning: for TCP calculation the default parameters are HN_Rwigema_Gonzalez")
+            RB_param = "HN_Rwigema_Gonzalez"
+        if RB_param not in list(tcp_params.keys()):
+            print("Error: radiobiological parameters are not in the DB")
+            print("       add the parameters in params.py file, or use one of these:")
+            print(list(tcp_params.keys()))
+            return 1
+        if "full" not in list(self.dose_BED.keys()):
+            print("Error: missing full treatment dose")
+            print("       please check the xcel file ")
+            return 1
+        tcp_dict = {}
+        main_t = "full"
+        if PTV:
+            for k,v in self.PTV.items():
+                tcp_dict[k] = TCP(self.dose_BED[main_t][v.get_fdata()==1],
+                                self.VoxelVol,
+                                **tcp_params[RB_param])
+        if GTV:
+            for k,v in self.GTV.items():
+                tcp_dict[k] = TCP(self.dose_BED[main_t][v.get_fdata()==1],
+                                self.VoxelVol,
+                                **tcp_params[RB_param])
+        if plot:
+            plot_dose(self.dose_BED[main_t],
+                    self.img.get_fdata(),
+                    self.PTV)
+        return tcp_dict
+    
+    def get_HT_dvh(self):
+        dvh_dict = {}
+        for k1,v1 in self.dose_BED.items():
+            dvh_dict[k1] = {}
+            for k2,v2 in self.HOM.items():
+                print("computing dvh ",k1," in mask ",k2)
+                dvh_dict[k1][k2] = get_dvh(
+                        v1[v2.get_fdata()==1], 
+                        vol=self.VoxelVol, 
+                        print_vol = False)
+        return dvh_dict
+
+class BNCT(Plan):
+    def __init__(self, plan_path, dose_max_OAR=None):
+        super().__init__(plan_path)
+        self.dose = get_BNCTdose_dict(pd.read_excel(plan_path, sheet_name='bnct', index_col=0).to_dict()["path"])
+        self.GTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
+        self.CTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='CTV').to_dict())
+        self.PTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='PTV').to_dict())
+        # Healthy Organs Masks
+        self.HOM_boron = get_boron_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
         # ORGAN AT RISK
         self.OAR, self.OAR_boron, self.dose_max_OAR = get_OAR_masknboron_dict(pd.read_excel(plan_path, sheet_name='OAR').to_dict())
-        self.VoxelVol = self.img.header["pixdim"][1]*self.img.header["pixdim"][2]*self.img.header["pixdim"][3]*1e-3
         
         self.point_dose_max_OAR = None
+        if dose_max_OAR is not None:
+            self.point_dose_max_OAR = dose_max_OAR
         self.point_dose_rate_OAR = None
         self.irradiation_time = None
         self.dose_isoE = None
