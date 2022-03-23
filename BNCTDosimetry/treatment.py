@@ -85,9 +85,22 @@ class Plan:
 class Combination(Plan):
     def __init__(self,BNCT_plan_path, C12_plan_path, c12_treatment):
         Plan.__init__(self,BNCT_plan_path)
-        BNCT_plan = BNCT(BNCT_plan_path)
-        C12_plan = Hadron(C12_plan_path)
-        self.dose = BNCT_plan.get_isoeffective_dose(n=1) + C12_plan.dose_BED[c12_treatment]
+        self.BNCT_plan = BNCT(BNCT_plan_path)
+        self.C12_plan = Hadron(C12_plan_path)
+        self.c12_treatment = c12_treatment
+        self.dose = BED(self.BNCT_plan.get_isoeffective_dose(n=1) + self.C12_plan.dose_BED[c12_treatment],2,10)
+
+    def get_t_dose_dict(self, verbose=False):
+        dose_dict = {}
+        for k,v in self.PTV.items():
+            dose_dict[k] = self.dose[v.get_fdata() == 1]
+            if verbose:
+                print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
+        for k,v in self.GTV.items():
+            dose_dict[k] = self.dose[v.get_fdata() == 1]
+            if verbose:
+                print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
+        return dose_dict
 
     def get_TCP(self, RB_param = None, PTV=True, GTV=True, plot=False):
         if RB_param is None:
@@ -114,6 +127,19 @@ class Combination(Plan):
                     self.img.get_fdata(),
                     self.PTV)
         return tcp_dict
+
+    def get_HT_dict(self):
+        BNCT_HT_dict = self.BNCT_plan.get_isoeffective_HT_dict()
+        C12_dict = self.C12_plan.get_BED_dose_dict()
+
+        HT_dict = {}
+
+        for k,v in BNCT_HT_dict.items():
+            HT_dict[k] = np.maximum(
+                v,
+                C12_dict[self.c12_treatment][k])
+
+        return HT_dict
 
     def get_HT_dvh(self):
         dvh_dict = {}
@@ -261,7 +287,7 @@ class BNCT(Plan):
     
     def get_irradiation_time(self,RB_params="lip_mucosa"):
         if self.irradiation_time is None:
-            print("Error: get irradiation time first")
+            print("Error: set irradiation time first")
             return 0
         irr_time = 1e9
         oar_name = ""
@@ -331,16 +357,16 @@ class BNCT(Plan):
                 print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
         return dose_dict
     
-    def get_isoeffective_HT_dict(self,verbose=False):
+    def get_isoeffective_HT_dict(self,verbose=False,n=1):
         ht_isoe_dict = {}
         irr_time, _, _, _ =self.get_irradiation_time()
         for k,v in self.HOM.items():
             mask = v.get_fdata()
             ht_isoe_dict[k]=Disoe_ht_single(
-                self.dose["B10"].get_fdata()[mask==1]*self.HOM_boron[k]*irr_time,
-                self.dose["N14"].get_fdata()[mask==1]*irr_time,
-                self.dose["n"].get_fdata()[mask==1]*irr_time,
-                self.dose["g"].get_fdata()[mask==1]*irr_time
+                self.dose["B10"].get_fdata()[mask==1]*self.HOM_boron[k]*irr_time*n,
+                self.dose["N14"].get_fdata()[mask==1]*irr_time*n,
+                self.dose["n"].get_fdata()[mask==1]*irr_time*n,
+                self.dose["g"].get_fdata()[mask==1]*irr_time*n
             )
             if verbose:
                 print("Computing isoeffective HT dose for: {:>25}\nmax DisoE : {:>10.4f}".format(k,ht_isoe_dict[k].max()))
