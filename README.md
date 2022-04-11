@@ -22,3 +22,6 @@ scripts that:
 * evaluate combination of BNCT and Hadrontherapy
    * see points above
    * evaluate limiting organ dose considering hadrotherapy dose
+* License
+   * substitute current license with [EUPL](https://joinup.ec.europa.eu/collection/eupl/introduction-eupl-licence) by adding [SPDX](https://spdx.dev/ids/) at the beginning of each source file.
+   * Implement the [copywight](https://www.openaccessrepository.it/record/21240#.YlPwUy8RqJ8) on each source file (for ex `Copyright 2015 Istituto Nazionale di Fisica Nucleare`)
