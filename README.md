@@ -2,6 +2,15 @@
 
 A python package for BNCT dosimetric evaluations.
 
+## Working python environment
+
+```
+conda create -n bnct_dos python=3.9
+conda activate bnct_dos
+conda install scikit-image numpy matplotlib pandas
+conda install -c conda-forge nibabel
+```
+
 ## To do list
 
 All these functions are defined in jupyter notebooks. Anyhow, to allow a systematic use it is mandatory to create and appropriate python environmemt
