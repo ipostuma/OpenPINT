@@ -1,7 +1,7 @@
 from re import I
 import nibabel as nib
 from skimage.transform import resize
-from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_single, BED
+from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_single, BED, Dw
 from dose.Model_db.params import isoE as isoE_params
 from dose.Model_db.params import tcp as tcp_params
 from dose.io.utils import get_dvh
@@ -83,12 +83,13 @@ class Plan:
         self.HOM = get_mask_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
 
 class Combination(Plan):
-    def __init__(self,BNCT_plan_path, C12_plan_path, c12_treatment):
+    def __init__(self,BNCT_plan_path, C12_plan_path, c12_treatment, alphabeta):
         Plan.__init__(self,BNCT_plan_path)
         self.BNCT_plan = BNCT(BNCT_plan_path)
         self.C12_plan = Hadron(C12_plan_path)
         self.c12_treatment = c12_treatment
-        self.dose = BED(self.BNCT_plan.get_isoeffective_dose(n=1) + self.C12_plan.dose_BED[c12_treatment],2,10)
+        self.BNCT_plan.set_irradiation_time()
+        self.dose = BED(self.BNCT_plan.get_isoeffective_dose(n=1) + self.C12_plan.dose_BED[c12_treatment],2,alphabeta)
 
     def get_t_dose_dict(self, verbose=False):
         dose_dict = {}
@@ -153,13 +154,13 @@ class Combination(Plan):
 
 
 class Hadron(Plan):
-    def __init__(self,plan_path):
+    def __init__(self,plan_path,alphabeta=2):
         Plan.__init__(self,plan_path)
         self.dose, self.fractions = get_Hadrondose_dict(pd.read_excel(plan_path, sheet_name='dose', index_col=0).to_dict(),
             self.img)
         self.dose_BED = { k: BED(v.get_fdata(),
                                  self.fractions[k],
-                                 10) for k,v in self.dose.items()}
+                                 alphabeta) for k,v in self.dose.items()}
 
     def get_BED_dose_dict(self,verbose=False):
         dose_dict = {}
@@ -244,7 +245,7 @@ class BNCT(Plan):
         self.irradiation_time = None
         self.dose_isoE = None
 
-        self.set_irradiation_time()
+        # self.set_irradiation_time()
 
     def verbose(self):
         for k,v in self.dose.items():
@@ -269,12 +270,27 @@ class BNCT(Plan):
                              boron_conc)
         return dep_dose
 
+    def get_eq_dose(self,boron_conc,RBE_BNng):
+        eq_dose = Dw(self.dose["B10"].get_fdata(),
+                      self.dose["N14"].get_fdata(),
+                      self.dose["n"].get_fdata(),
+                      self.dose["g"].get_fdata(), 
+                      boron_conc, 
+                      1, 
+                      rbe_boro = RBE_BNng[0], 
+                      rbe_thn = RBE_BNng[1], 
+                      rbe_fastn = RBE_BNng[2], 
+                      rbe_g = RBE_BNng[3])
+        return eq_dose
+
     def get_dose_rate_OAR(self):
         self.point_dose_max_OAR = {}
         self.point_dose_rate_OAR = {}
         for k,v in self.OAR.items():
             dep_dose = self.get_dep_dose(self.OAR_boron[k])
-            self.point_dose_max_OAR[k] = np.where((dep_dose == np.amax(dep_dose)) & (v.get_fdata()==1) )
+            dump = dep_dose.copy()
+            dump[v.get_fdata()==0] = 0
+            self.point_dose_max_OAR[k] = np.where((dump == np.amax(dump)))
             self.point_dose_rate_OAR[k] = dep_dose[self.point_dose_max_OAR[k]][0]
         return self.point_dose_rate_OAR
 
@@ -306,13 +322,16 @@ class BNCT(Plan):
                          **isoE_params[RB_params])
         return irr_time, oar_name, oar_point, dose_isoe[0]
 
-    def set_isoeffective_dose(self, b_conc, n, RB_param):
+    def set_isoeffective_dose(self, b_conc, n, RB_param, irr_time=0, verbose=False):
         """
         b_conc is the mean boron concentration in the tumor
         n number of treatment sessions
         RB_param is a string which recals the parameters to be used to copute the IsoE dose
         """
-        irr_time, _, _, _ =self.get_irradiation_time()
+        if irr_time == 0:
+            if verbose:
+                print("WARNING: time has to be calculated")
+            irr_time, _, _, _ =self.get_irradiation_time()
         if RB_param not in list(isoE_params.keys()):
             print("Error: radiobiological parameters are not in the DB")
             print("       add the parameters in params.py file, or use one of these:")
@@ -320,6 +339,8 @@ class BNCT(Plan):
             return 1
         
         if self.dose_isoE is None:
+            if verbose:
+                print("Calculating IsoE Dose: with {} ppm of 10B, for {:1.4f} minutes, with {} parameters.".format(b_conc, irr_time*n, RB_param))
             self.dose_isoE = isoE(self.dose["B10"].get_fdata(),
                                   self.dose["N14"].get_fdata(),
                                   self.dose["n"].get_fdata(),
@@ -328,38 +349,58 @@ class BNCT(Plan):
                                   irr_time*n,
                                   **isoE_params[RB_param])
 
-    def get_isoeffective_dose(self, b_conc=None, n=None, RB_param=None):
+    def get_isoeffective_dose(self, b_conc=None, n=None, RB_param=None, irr_time=0,verbose=False):
         if b_conc is  None:
             b_conc=52.5
-            print("Warning: Isoeffective boron concentration was automatically set to 52.5")
+            if verbose:
+                print("Warning: Isoeffective boron concentration was automatically set to 52.5")
         if n is None:
             n=2
-            print("Warning: treatment sessiones are set to 2 for isoefective dose calculations")
+            if verbose:
+                print("Warning: treatment sessiones are set to 2 for isoefective dose calculations")
         if RB_param is None:
             RB_param = "invivo_HN"
-            print("Warning: invivo_HN radiobiological parameters are set for isoeffective dose calculations.")
-        self.set_isoeffective_dose(b_conc,n,RB_param)
+            if verbose:
+                print("Warning: invivo_HN radiobiological parameters are set for isoeffective dose calculations.")
+        self.set_isoeffective_dose(b_conc,n,RB_param, irr_time, verbose=verbose)
         return self.dose_isoE
+
+    def get_isoeffective_dose_dict_for(self,gtv_name, verbose=False):
+        dose_dict = {}
+        if self.dose_isoE is None:
+            if verbose:
+                print("WARNING: No dose defined")
+            self.get_isoeffective_dose()
+        k = gtv_name
+        v = self.GTV[k]
+        mask = v.get_fdata()
+        dose_dict[k] = self.dose_isoE[mask == 1]
+        if verbose:
+            print("{:<20} GyIsoE: {:1.4f}, {:1.4f}, {:1.4f}\n\n".format(k,np.percentile(dose_dict[k],2), dose_dict[k].mean(), np.percentile(dose_dict[k],98)))
+        return dose_dict
 
     def get_isoeffective_dose_dict(self,verbose=False):
         dose_dict = {}
         if self.dose_isoE is None:
+            if verbose:
+                print("WARNING: No dose defined")
             self.get_isoeffective_dose()
         for k,v in self.PTV.items():
             mask = v.get_fdata()
             dose_dict[k] = self.dose_isoE[mask == 1]
             if verbose:
-                print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
+                print("IsoE in {:<20} is {:1.4f}, {:1.4f}, {:1.4f}".format(k,np.percentile(dose_dict[k],2), dose_dict[k].mean(), np.percentile(dose_dict[k],98)))
         for k,v in self.GTV.items():
             mask = v.get_fdata()
             dose_dict[k] = self.dose_isoE[mask == 1]
             if verbose:
-                print("IsoE max in {:<20} is {:1.4f} GyIsoe".format(k,dose_dict[k].max()))
+                print("{:<20} GyIsoE: {:1.4f}, {:1.4f}, {:1.4f}\n\n".format(k,np.percentile(dose_dict[k],2), dose_dict[k].mean(), np.percentile(dose_dict[k],98)))
         return dose_dict
     
-    def get_isoeffective_HT_dict(self,verbose=False,n=1):
+    def get_isoeffective_HT_dict(self,verbose=False,n=1,irr_time=0):
         ht_isoe_dict = {}
-        irr_time, _, _, _ =self.get_irradiation_time()
+        if irr_time == 0:
+            irr_time, _, _, _ =self.get_irradiation_time()
         for k,v in self.HOM.items():
             mask = v.get_fdata()
             ht_isoe_dict[k]=Disoe_ht_single(

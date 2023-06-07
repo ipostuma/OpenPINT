@@ -3,6 +3,7 @@ import os
 import numpy as np
 from .io.utils import reshape_dm
 from .io import read_mcnp_mesh as rmm
+from .io import read_phits_mesh as rpm
 
 # general variables
 dose_components = ["B10","N14","n","g"]
@@ -17,6 +18,9 @@ Tally_Number = {"B10" : 14,
 def get_dm(mesh_file, tally_num):
     mcnp_mesh = rmm.read_mcnp_mesh(mesh_file,tally_num)
     return mcnp_mesh.result[0,:,:,:,0,-2]
+def get_dm_phits(mesh_file):
+    mcnp_mesh = rpm.read_phits_mesh(mesh_file)
+    return mcnp_mesh.result[0,:,:,:,0]
 
 def get_dose_components(mesh_file_path,
                     ct_file_path,
@@ -26,6 +30,34 @@ def get_dose_components(mesh_file_path,
                     ofile="BNCT"):
     # loop through tally number to get doses
     dm = { k : get_dm(mesh_file_path, v) for k,v in Tally_Number.items()}
+    # load original image shape
+    img_shape = nib.load(ct_file_path).shape
+    img_header = nib.load(ct_file_path).header
+    img_affine = nib.load(ct_file_path).affine
+    # reshape dose matrix (dm) dictionary values
+    dm_new = { k : reshape_dm(v,
+       sim_rejon_shape,
+       img_shape,
+       offset) for k,v in dm.items()}
+
+    # create and save new nifti images
+    if save:
+        for k,v in dm_new.items():
+            print("save {} component".format(k))
+            dump = nib.Nifti1Image(v, img_affine, img_header)
+            nib.save(dump,"{}_{}.nii.gz".format(ofile,k))
+
+    return dm_new
+
+def get_dose_components_phits(mesh_files,
+                    ct_file_path,
+                    sim_rejon_shape,
+                    offset,
+                    save=True,
+                    ofile="BNCT"):
+    mesh_file_dict = {k:v for k,v in zip(Tally_Number.keys(),mesh_files)}
+    # loop through tally number to get doses
+    dm = { k : get_dm_phits(v) for k,v in mesh_file_dict.items()}
     # load original image shape
     img_shape = nib.load(ct_file_path).shape
     img_header = nib.load(ct_file_path).header

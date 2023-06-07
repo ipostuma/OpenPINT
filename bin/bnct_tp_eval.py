@@ -4,13 +4,13 @@ import os
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"BNCTDosimetry"))
 
 from dose.io.utils import check_path
-from treatment import Plan
+from treatment import BNCT
 import argparse
 
 
 
 def main(plan_path, verbose=False):
-    patient = Plan(plan_path)
+    patient = BNCT(plan_path)
 
     if verbose:
         patient.verbose()

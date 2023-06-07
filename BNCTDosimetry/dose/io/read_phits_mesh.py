@@ -76,19 +76,33 @@ class read_phits_mesh:
                                 for j in range((dump_n3-10)//10):
                                     #print(dump)
                                     dump += next(f).split()
-                                #print(dump)
+                                #print(l_p_id,dump_y,dump_z)
                                 if self.axis == "xy":
                                     self.result[l_p_id,:,dump_y,dump_z,0] = dump
                                 if self.axis == "xz":
-                                    self.result[l_p_id,:,dump_z,dump_y,0] = dump
+                                    self.result[l_p_id,-1-dump_y,dump_z,:,0] = dump
                                 if self.axis == "yz":
                                     self.result[l_p_id,dump_z,:,dump_y,0] = dump
+                                #print(dump)
+                                #print(len(dump))
                                 dump_y+=1
                             while True:
                                 dump = next(f)
+                                if False:
+                                    print(self.result.shape[0]*self.result.shape[1]*self.result.shape[2]*self.result.shape[3]*self.result.shape[4])
+                                    tests = np.zeros(self.result.shape)
+                                    tests[self.result>0]=1
+                                    print(np.sum(tests))
+                                    dump = next(f)
+                                if "rijklst" in dump:
+                                    break
                                 if "bitrseed" in dump:
                                     break
                                 if "# ( ( data(x,y), x = 1, nx ), y = ny, 1, -1 )" in dump:
+                                    next(f)
+                                    next(f)
+                                    break
+                                if "# ( ( data(z,x), z = 1, nz ), x = nx, 1, -1 )" in dump:
                                     next(f)
                                     next(f)
                                     break

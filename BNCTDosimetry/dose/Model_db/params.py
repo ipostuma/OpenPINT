@@ -5,6 +5,18 @@ isoE = {
         "alphanth" : 0.342, "beta_nth" : 0.0000122,
         "tof" : 34.6320, "tos" : 1.2121e+03, 
         "pf_g" : 0.53, "ps_g" : 0.47, "pf_bnct" : 0.2,"ps_bnct" : 0.8, "time" : 30 },
+    "invitro_GBM_simeone" : { #Modelo in vitro tesi di Erica Simeone
+        "alpha_r" : 0.28909, "beta_r" : 0.007924,
+        "alphaboro" : 2.91145, "beta_boro" : 0,
+        "alphanth" : 0.32607, "beta_nth" : 0.76548,
+        "tof" : 92.42, "tos" : 1238, 
+        "pf_g" : 0.77, "ps_g" : 0.23, "pf_bnct" : 0.2,"ps_bnct" : 0.8, "time" : 30 },
+    "invitro_GBM" : { # GBM - Barbara      
+         "alpha_r" : 0.1731, "beta_r" : 0.0203,         
+         "alphaboro" : 3.5835, "beta_boro" : 6.378e-33,
+         "alphanth" : 0.6148, "beta_nth" : 0.4746,
+         "tof" : 91.42, "tos" : 1238, 
+         "pf_g" : 0.77, "ps_g" : 0.23, "pf_bnct" : 0.2, "ps_bnct" : 0.8},
     "lip_mucosa" : {
         "alpha_r" : 0.02957, "beta_r" : 0.02957 / 10,
         "alphaboro" : 0.331, "beta_boro" : 0.0000124,

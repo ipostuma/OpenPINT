@@ -23,6 +23,11 @@ from math import erf
 # Dg in Gy/min, photon dose
 #
 
+def D(DB, DN, Dn, Dg, B10Tumor, tir):
+    # Computed weighted dose as
+    # Dw = BD * CBE * 10Bconc + DN * RBEn + Dn * RBEn + Dg * RBEg
+    return (DB*B10Tumor + DN + Dn + Dg) * tir
+
 def Dw(DB, DN, Dn, Dg, B10Tumor, tir, rbe_boro = 3.8, rbe_thn = 3.2, rbe_fastn = 3.2, rbe_g = 1):
     # Computed weighted dose as
     # Dw = BD * CBE * 10Bconc + DN * RBEn + Dn * RBEn + Dg * RBEg
@@ -120,7 +125,10 @@ def TCP(isoE,
         ps_bnct = 0.8,
         time = 30): # reference irradiation time with photons
     
-    isoE = isoE.astype(np.longdouble)
+    isoE = isoE.astype(np.float64).ravel()
+    #print(np.percentile(isoE,2))
+    #print(np.percentile(isoE,50))
+    #print(np.percentile(isoE,98))
 
     xf = tof / time
     xs = tos / time
@@ -132,8 +140,8 @@ def TCP(isoE,
     p_bnct = 0
 
     Gr = Gs - (p_g * pf_g + p_bnct * pf_bnct) * (Gs - Gf)
-    H = np.float_power(np.exp( (-Ar*isoE) - (Gr*Br*np.square(isoE))), 1/c2)
-    tcp_isoe = np.exp(-np.power(c1*(np.sum(H)*vol),c2))
+    S = np.float_power(np.exp( (-Ar*isoE) - (Gr*Br*isoE*isoE)), 1/c2)
+    tcp_isoe = np.exp(-c1*np.float_power(np.sum(S)*vol,c2))
 
     return tcp_isoe
 
