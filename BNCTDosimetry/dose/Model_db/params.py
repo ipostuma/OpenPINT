@@ -17,6 +17,12 @@ isoE = {
          "alphanth" : 0.6148, "beta_nth" : 0.4746,
          "tof" : 91.42, "tos" : 1238, 
          "pf_g" : 0.77, "ps_g" : 0.23, "pf_bnct" : 0.2, "ps_bnct" : 0.8},
+    "invitro_GBS" : { # GBS - Coderre-Sarita 
+         "alpha_r" : 0.2008, "beta_r" : 0.0078,         
+         "alphaboro" : 0.9091, "beta_boro" : 0.0019,
+         "alphanth" : 0.4972, "beta_nth" : 0.088,
+         "tof" : 60 , "tos" : 60, 
+         "pf_g" : 0.5, "ps_g" : 0.5, "pf_bnct" : 0.5,"ps_bnct" : 0.5 },
     "lip_mucosa" : {
         "alpha_r" : 0.02957, "beta_r" : 0.02957 / 10,
         "alphaboro" : 0.331, "beta_boro" : 0.0000124,
