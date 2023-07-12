@@ -283,7 +283,7 @@ class BNCT(Plan):
                       rbe_g = RBE_BNng[3])
         return eq_dose
 
-    def get_dose_rate_OAR(self):
+    def get_dose_rate_OAR_dep(self):
         self.point_dose_max_OAR = {}
         self.point_dose_rate_OAR = {}
         for k,v in self.OAR.items():
@@ -294,10 +294,28 @@ class BNCT(Plan):
             self.point_dose_rate_OAR[k] = dep_dose[self.point_dose_max_OAR[k]][0]
         return self.point_dose_rate_OAR
 
-    def set_irradiation_time(self):
+    def set_irradiation_time_dep(self):
         self.irradiation_time = {}
         if self.point_dose_rate_OAR is None:
-            self.get_dose_rate_OAR()
+            self.get_dose_rate_OAR_dep()
+        for k,v in self.point_dose_rate_OAR.items():
+            self.irradiation_time[k] = self.dose_max_OAR[k] / v
+
+    def get_dose_rate_OAR_eq(self,RBE_BNng):
+        self.point_dose_max_OAR = {}
+        self.point_dose_rate_OAR = {}
+        for k,v in self.OAR.items():
+            dep_dose = self.get_eq_dose(self.OAR_boron[k],RBE_BNng)
+            dump = dep_dose.copy()
+            dump[v.get_fdata()==0] = 0
+            self.point_dose_max_OAR[k] = np.where((dump == np.amax(dump)))
+            self.point_dose_rate_OAR[k] = dep_dose[self.point_dose_max_OAR[k]][0]
+        return self.point_dose_rate_OAR
+
+    def set_irradiation_time_eq(self,RBE_BNng):
+        self.irradiation_time = {}
+        if self.point_dose_rate_OAR is None:
+            self.get_dose_rate_OAR_eq(RBE_BNng)
         for k,v in self.point_dose_rate_OAR.items():
             self.irradiation_time[k] = self.dose_max_OAR[k] / v
     
@@ -338,16 +356,17 @@ class BNCT(Plan):
             print(list(isoE_params.keys()))
             return 1
         
-        if self.dose_isoE is None:
-            if verbose:
-                print("Calculating IsoE Dose: with {} ppm of 10B, for {:1.4f} minutes, with {} parameters.".format(b_conc, irr_time*n, RB_param))
-            self.dose_isoE = isoE(self.dose["B10"].get_fdata(),
-                                  self.dose["N14"].get_fdata(),
-                                  self.dose["n"].get_fdata(),
-                                  self.dose["g"].get_fdata(),
-                                  b_conc,
-                                  irr_time*n,
-                                  **isoE_params[RB_param])
+        # this if statements prevents redefining dose_isoE 
+        # if self.dose_isoE is None:
+        if verbose:
+            print("Calculating IsoE Dose: with {} ppm of 10B, for {:1.4f} minutes, with {} parameters.".format(b_conc, irr_time*n, RB_param))
+        self.dose_isoE = isoE(self.dose["B10"].get_fdata(),
+                                self.dose["N14"].get_fdata(),
+                                self.dose["n"].get_fdata(),
+                                self.dose["g"].get_fdata(),
+                                b_conc,
+                                irr_time*n,
+                                **isoE_params[RB_param])
 
     def get_isoeffective_dose(self, b_conc=None, n=None, RB_param=None, irr_time=0,verbose=False):
         if b_conc is  None:
