@@ -28,8 +28,8 @@ def get_boron_dict(input_dict):
     return boron_dict
 
 def get_OAR_masknboron_dict(input_dict):
-    max_dose_dict = { os.path.basename(v).split(".nii")[0] : input_dict["max_dose"][k] for k,v in input_dict["path"].items()}
-    return get_mask_dict(input_dict), get_boron_dict(input_dict), max_dose_dict
+    limit_dose_dict = { os.path.basename(v).split(".nii")[0] : {'max':input_dict["max_dose"][k],"mean":input_dict["mean_dose"][k]} for k,v in input_dict["path"].items()}
+    return get_mask_dict(input_dict), get_boron_dict(input_dict), limit_dose_dict
 
 def get_BNCTdose_dict(input_dict):
     dose = { k:nib.load(v) for k,v in input_dict.items()}
@@ -227,7 +227,7 @@ class Hadron(Plan):
         return dvh_dict
 
 class BNCT(Plan):
-    def __init__(self, plan_path, dose_max_OAR=None):
+    def __init__(self, plan_path):
         super().__init__(plan_path)
         self.dose = get_BNCTdose_dict(pd.read_excel(plan_path, sheet_name='bnct', index_col=0).to_dict()["path"])
         self.GTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
@@ -236,12 +236,12 @@ class BNCT(Plan):
         # Healthy Organs Masks
         self.HOM_boron = get_boron_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
         # ORGAN AT RISK
-        self.OAR, self.OAR_boron, self.dose_max_OAR = get_OAR_masknboron_dict(pd.read_excel(plan_path, sheet_name='OAR').to_dict())
+        self.OAR, self.OAR_boron, self.limit_dose_OAR = get_OAR_masknboron_dict(pd.read_excel(plan_path, sheet_name='OAR').to_dict())
         
         self.point_dose_max_OAR = None
-        if dose_max_OAR is not None:
-            self.point_dose_max_OAR = dose_max_OAR
+        self.point_dose_limit_OAR = None
         self.point_dose_rate_OAR = None
+        self.dose_rate_mean_OAR = None
         self.irradiation_time = None
         self.dose_isoE = None
 
@@ -302,22 +302,78 @@ class BNCT(Plan):
             self.irradiation_time[k] = self.dose_max_OAR[k] / v
 
     def get_dose_rate_OAR_eq(self,RBE_BNng):
+        # GTV mask
+        gtv = np.zeros((1))
+        for k,v in self.GTV.items():
+            gtv = v.get_fdata()
+        # dictionary containing the OAR point where the dose i max
         self.point_dose_max_OAR = {}
+        # dictionary containing the OAR dose rate in the maximum point 
         self.point_dose_rate_OAR = {}
+        # dictionary containing the OAR mean dose rate
+        self.dose_rate_mean_OAR = {}
         for k,v in self.OAR.items():
             dep_dose = self.get_eq_dose(self.OAR_boron[k],RBE_BNng)
             dump = dep_dose.copy()
             dump[v.get_fdata()==0] = 0
+            dump[gtv==1] = 0
             self.point_dose_max_OAR[k] = np.where((dump == np.amax(dump)))
             self.point_dose_rate_OAR[k] = dep_dose[self.point_dose_max_OAR[k]][0]
+            dump = dep_dose.copy()
+            where = ((v.get_fdata()>=1) & (gtv==0))
+            dump = dump[where]
+            self.dose_rate_mean_OAR[k] = np.percentile(dump,50)
         return self.point_dose_rate_OAR
 
-    def set_irradiation_time_eq(self,RBE_BNng):
-        self.irradiation_time = {}
+    def set_irradiation_time_eq_max(self,RBE_BNng):
         if self.point_dose_rate_OAR is None:
             self.get_dose_rate_OAR_eq(RBE_BNng)
         for k,v in self.point_dose_rate_OAR.items():
-            self.irradiation_time[k] = self.dose_max_OAR[k] / v
+            dump = self.limit_dose_OAR[k]['max'] / v
+            print(k,'max ','{:1.4f}'.format(dump),'min, rate','{:1.4f}'.format(v),'Gy/min, limit',self.limit_dose_OAR[k]['max'],'Gy')
+            if self.irradiation_time is None:
+                self.irradiation_time = dump
+            elif self.irradiation_time > dump:
+                self.irradiation_time = dump
+
+    def set_irradiation_time_eq_mean(self,RBE_BNng):
+        if self.point_dose_rate_OAR is None:
+            self.get_dose_rate_OAR_eq(RBE_BNng)
+        for k,v in self.dose_rate_mean_OAR.items():
+            dump = self.limit_dose_OAR[k]['mean'] / v
+            print(k,'mean','{:1.4f}'.format(dump),'min, rate','{:1.4f}'.format(v),'Gy/min, limit',self.limit_dose_OAR[k]['mean'],'Gy')
+            if self.irradiation_time is None:
+                self.irradiation_time = dump
+            elif self.irradiation_time > dump:
+                self.irradiation_time = dump
+
+    def set_irradiation_time_eq(self,RBE_BNng):
+        self.set_irradiation_time_eq_mean(RBE_BNng)
+        self.set_irradiation_time_eq_max(RBE_BNng)
+
+    def get_dose_eq_GTV(self,k_GTV,RBE_BNng):
+        if self.irradiation_time is None:
+            print("Error: set irradiation time first")
+            return 0
+        dose10B =  self.dose["B10"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
+        dose14N =  self.dose["N14"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
+        dosen   =  self.dose["n"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
+        doseg   =  self.dose["g"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
+        print(dose10B)
+        print(dose14N)
+        print(dosen)
+        print(doseg)
+        return Dw(  dose10B,
+                    dose14N,
+                    dosen,
+                    doseg, 
+                    self.GTV_boron[k_GTV], 
+                    self.irradiation_time, 
+                    rbe_boro = RBE_BNng[0], 
+                    rbe_thn = RBE_BNng[1], 
+                    rbe_fastn = RBE_BNng[2], 
+                    rbe_g = RBE_BNng[3])
+        
     
     def get_irradiation_time(self,RB_params="lip_mucosa"):
         if self.irradiation_time is None:
@@ -419,7 +475,8 @@ class BNCT(Plan):
     def get_isoeffective_HT_dict(self,verbose=False,n=1,irr_time=0):
         ht_isoe_dict = {}
         if irr_time == 0:
-            irr_time, _, _, _ =self.get_irradiation_time()
+            print("Irradiation time set at: {:1.4f}".format(self.irradiation_time))
+            irr_time = self.irradiation_time
         for k,v in self.HOM.items():
             mask = v.get_fdata()
             ht_isoe_dict[k]=Disoe_ht_single(
@@ -431,6 +488,28 @@ class BNCT(Plan):
             if verbose:
                 print("Computing isoeffective HT dose for: {:>25}\nmax DisoE : {:>10.4f}".format(k,ht_isoe_dict[k].max()))
         return ht_isoe_dict
+    
+    def get_eq_HT_dict(self,RBE_BNng,verbose=False,n=1,irr_time=0):
+        ht_eq_dict = {}
+        if irr_time == 0:
+            print("Irradiation time set at: {:1.4f}".format(self.irradiation_time))
+            irr_time = self.irradiation_time
+        for k,v in self.HOM.items():
+            b_conc = self.HOM_boron[k]
+            dep_dose = self.get_eq_dose(b_conc,RBE_BNng)
+            mask = v.get_fdata().astype(np.int8)
+            print(k)
+            print("mask",mask.shape)
+            print("min",mask.min(),"\nmax",mask.max())
+            print("DepDose",dep_dose.shape)
+            print("min",dep_dose.min(),"\nmax",dep_dose.max())
+            print("")
+            ht_eq_dict[k] = irr_time*dep_dose[mask==1]
+            if verbose:
+                print("Computing isoeffective HT dose for: {:>25}\nmin DisoE : {:>10.4f}".format(k,np.percentile(ht_eq_dict[k],2)))
+                print("Computing isoeffective HT dose for: {:>25}\nmean DisoE : {:>10.4f}".format(k,np.percentile(ht_eq_dict[k],50)))
+                print("Computing isoeffective HT dose for: {:>25}\nmax DisoE : {:>10.4f}".format(k,np.percentile(ht_eq_dict[k],98)))
+        return ht_eq_dict
 
     def get_TCP(self, RB_param = None, PTV=True, GTV=True, plot=False):
         if RB_param is None:

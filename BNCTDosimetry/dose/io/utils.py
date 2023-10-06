@@ -23,7 +23,7 @@ def get_dvh(D, vol=1, print_vol = False):
         print("voxel vol in cm3 = {:10.2f}".format(vol))
         print("total volume in cm3 = {:10.2f}".format(Vtot*vol))
     dvh = [100*np.count_nonzero( D >= i)/Vtot for i in d]
-    return np.array(d),np.array(dvh)
+    return np.array(d),np.array(dvh),np.percentile(D,2),np.percentile(D,50),np.percentile(D,98)
 
 def plotDose(D,img):
     vmin = np.amin(D)
@@ -60,7 +60,7 @@ def reshape_dm(dm,dim,shape,offset,verbose=False):
                                    cval=0,
                                    anti_aliasing=True,
                                    preserve_range=True,
-                                   order=1)
+                                   order=3)
     
     x0 = offset[0]
     y0 = offset[1]
