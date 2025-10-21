@@ -1,3 +1,7 @@
+# Copyright 2022 Istituto Nazionale di Fisica Nucleare
+#
+# SPDX-License-Identifier: EUPL-1.2
+
 isoE = {
     "invivo_HN" : { #Modelo in vivo paper PMB 2017-Reanalysis 2020
         "alpha_r" : 0.02957, "beta_r" : 0.02957 / 10,

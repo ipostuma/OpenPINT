@@ -1,37 +1,101 @@
 # BNCT-Dosimetry
 
-A python package for BNCT dosimetric evaluations.
+BNCT-Dosimetry is a Python toolkit for analysing Boron Neutron Capture Therapy (BNCT) treatment plans. It streamlines the conversion of Monte Carlo tallies to NIfTI volumes, aggregates irradiation fractions, evaluates radiobiological metrics, and inspects organs-at-risk, enabling reproducible BNCT dosimetry studies.
 
-## Working python environment
+## Key Features
+- Convert MCNP and PHITS mesh tallies into BNCT dose component volumes (`bin/sim_result_2_nifti.py`, `bin/sim_PHITS_result_2_nifti.py`).
+- Aggregate and weight multiple BNCT irradiation fractions (`bin/bnct_fractions_sum.py`).
+- Resample hadron therapy dose maps and convert to biologically effective dose (`bin/hadron_dose_2_bed.py`).
+- Build BNCT treatment plans from structured Excel workbooks and compute dose, TCP, NTCP, and DVH metrics (`BNCTDosimetry/treatment.py`).
+- Generate limiting-organ masks from CT volumes and exclusion masks (`bin/nib_organ_at_risk.py`).
 
+## Installation
+BNCT-Dosimetry targets Python 3.9 or newer.
+
+### Using pip
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install --upgrade pip
+python3 -m pip install -r requirements.txt
 ```
+
+### Using Conda
+```bash
 conda create -n bnct_dos python=3.9
 conda activate bnct_dos
-conda install scikit-image numpy matplotlib pandas
-conda install -c conda-forge nibabel
+conda install -c conda-forge --file requirements.txt
 ```
 
-## To do list
+> **Excel support**: Reading treatment plans from XLSX files relies on `openpyxl`, which is already listed in `requirements.txt` as an optional dependency.
 
-All these functions are defined in jupyter notebooks. Anyhow, to allow a systematic use it is mandatory to create and appropriate python environmemt
+## Usage
+The toolkit can be used from the command line or as a Python library. All CLI scripts live in `bin/` and expect the repository root on `PYTHONPATH` (handled internally by the scripts).
 
-function that:
+### Converting MCNP tallies
+```bash
+python3 bin/sim_result_2_nifti.py \
+    path/to/mcnp_msh.out \
+    path/to/ct_scan.nii.gz \
+    100 100 120 \
+    12 12 48 \
+    -o output_prefix
+```
+This command produces `output_prefix_{B10,N14,n,g}.nii.gz` volumes aligned with the CT image.
 
-* import file with dose
-* find dose limiting point for BNCT + hadrontherapy
-* function that evaluate ntcp from mask + isoeffective dose
+### Summing BNCT fractions
+```bash
+python3 bin/bnct_fractions_sum.py \
+    path/to/fractions_folder \
+    fractions.csv \
+    --time_normalization 30.0 \
+    --output_path results/
+```
+`fractions.csv` must contain the dose component filenames and weighting factors for each fraction.
 
-scripts that:
+### Resampling hadron dose maps
+```bash
+python3 bin/hadron_dose_2_bed.py \
+    hadron_dose.nii.gz \
+    planning_ct.nii.gz \
+    30 \
+    2.0 \
+    --output_path results/
+```
+The script resamples the hadron dose to the CT grid and stores an `_BED.nii.gz` file.
 
-* evaluate BNCT treatment:
-   * evaluate ntcp
-   * plot DVH
-   * save data to excel file
-   * function that plots tumor dose in PTV and normal dose in the other tissues
-* evaluate combination of BNCT and Hadrontherapy
-   * see points above
-   * evaluate limiting organ dose considering hadrotherapy dose
-* License
-   * substitute current license with [EUPL](https://joinup.ec.europa.eu/collection/eupl/introduction-eupl-licence) by adding [SPDX](https://spdx.dev/ids/) at the beginning of each source file.
-   * Implement the [copywight](https://www.openaccessrepository.it/record/21240#.YlPwUy8RqJ8) on each source file (for ex `Copyright 2015 Istituto Nazionale di Fisica Nucleare`)
-   * add the repository to [INFN openaccessrepository](https://www.openaccessrepository.it/record/21240#.YlPwUy8RqJ8). This will generate a DOI code which can be cited !
+### Python API example
+```python
+from BNCTDosimetry.treatment import BNCT
+
+plan = BNCT("patient_plan.xlsx")
+plan.set_irradiation_time()
+isoe_dose = plan.get_isoeffective_dose(n=1)
+tcp = plan.get_TCP("HN_Rwigema_Gonzalez")
+print("Max IsoE dose:", isoe_dose.max())
+print("TCP values:", tcp)
+```
+
+### Input data expectations
+- Dose and mask volumes must be provided as NIfTI files (`*.nii` or `*.nii.gz`).
+- BNCT treatment plans are stored in Excel with worksheets `ct`, `GTV`, `CTV`, `PTV`, `HOM`, and `dose` (see `BNCTDosimetry/treatment.py`).
+- Monte Carlo mesh outputs must follow the formats parsed by `BNCTDosimetry/dose/io/read_mcnp_mesh.py` or `BNCTDosimetry/dose/io/read_phits_mesh.py`.
+
+## Contributing
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on developing, testing, and submitting changes.
+
+## Changelog
+Release history is documented in [CHANGELOG.md](CHANGELOG.md).
+
+## Code of Conduct
+We expect everyone participating in the project to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+This project is licensed under the European Union Public Licence v1.2 (EUPL-1.2). See [LICENSE](LICENSE) for the full text and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled third-party licenses.
+
+## Roadmap & To-Do
+- Expand testing coverage for radiobiological models and CLI scripts.
+- Extend documentation with end-to-end examples using sample datasets.
+- Publish an initial tagged release and register a DOI via INFN Open Access Repository.
+
+If you build something with BNCT-Dosimetry or have ideas for improvements, open an issue or start a discussion!

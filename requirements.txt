@@ -1,0 +1,9 @@
+# Core scientific stack
+numpy
+nibabel
+scikit-image
+matplotlib
+pandas
+
+# Optional dependency for Excel-based treatment plans
+openpyxl

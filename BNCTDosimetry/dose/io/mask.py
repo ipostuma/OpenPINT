@@ -1,3 +1,7 @@
+# Copyright 2022 Istituto Nazionale di Fisica Nucleare
+#
+# SPDX-License-Identifier: EUPL-1.2
+
 import nibabel as nib
 import os
 from .utils import check_path
