@@ -13,6 +13,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
+from BNCTDosimetry.data_model import PlanConfig, ROIType
 
 dose_components = ["B10", "N14", "n", "g"]
 
@@ -75,25 +76,47 @@ def get_Hadrondose_dict(input_dict,img,verbose=False):
     return dose,fractions
 
 class Plan:
-    def __init__(self,plan_path):
-        self.plan_path = plan_path
-        self.img   = nib.load(pd.read_excel(plan_path, sheet_name='ct')["path"].tolist()[0])
-        self.VoxelVol = self.img.header["pixdim"][1]*self.img.header["pixdim"][2]*self.img.header["pixdim"][3]*1e-3
-        # get important masks
-        self.GTV  = get_mask_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
-        self.CTV  = get_mask_dict(pd.read_excel(plan_path, sheet_name='CTV').to_dict())
-        self.PTV  = get_mask_dict(pd.read_excel(plan_path, sheet_name='PTV').to_dict())
-        # Healthy Organs Masks
-        self.HOM = get_mask_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
+    def __init__(self, config: PlanConfig):
+        self.config = config
+        # CT
+        self.img = nib.load(config.ct_path)
+        self.VoxelVol = (
+            self.img.header["pixdim"][1]
+            * self.img.header["pixdim"][2]
+            * self.img.header["pixdim"][3]
+            * 1e-3
+        )
+
+        # Build mask dicts by ROI type (nibabel images)
+        self.GTV = self._build_mask_dict("GTV")
+        self.CTV = self._build_mask_dict("CTV")
+        self.PTV = self._build_mask_dict("PTV")
+        self.HOM = self._build_mask_dict("HOM")
+        self.OAR = self._build_mask_dict("OAR")  # useful also for BNCT
+
+    def _build_mask_dict(self, roi_type: ROIType):
+        d = {}
+        for name, s in self.config.structures_by_type(roi_type).items():
+            d[name] = nib.load(s.mask_path)
+        return d
+    
+    @classmethod
+    def from_excel(cls, excel_path: str, plan_id: str = "EXCEL_PLAN"):
+        cfg = PlanConfig.from_excel(plan_id=plan_id, excel_path=excel_path)
+        return cls(cfg)
 
 class Combination(Plan):
-    def __init__(self,BNCT_plan_path, C12_plan_path, c12_treatment, alphabeta):
-        Plan.__init__(self,BNCT_plan_path)
-        self.BNCT_plan = BNCT(BNCT_plan_path)
-        self.C12_plan = Hadron(C12_plan_path)
+    def __init__(self, bnct_cfg: PlanConfig, hadron_cfg: PlanConfig, c12_treatment: str, alphabeta: float):
+        super().__init__(bnct_cfg)   # share CT and structures from BNCT config
+        self.BNCT_plan = BNCT(bnct_cfg)
+        self.C12_plan  = Hadron(hadron_cfg, alphabeta=alphabeta)
         self.c12_treatment = c12_treatment
         self.BNCT_plan.set_irradiation_time()
-        self.dose = BED(self.BNCT_plan.get_isoeffective_dose(n=1) + self.C12_plan.dose_BED[c12_treatment],2,alphabeta)
+        self.dose = BED(
+            self.BNCT_plan.get_isoeffective_dose(n=1) + self.C12_plan.dose_BED[c12_treatment],
+            2,
+            alphabeta
+        )
 
     def get_t_dose_dict(self, verbose=False):
         dose_dict = {}
@@ -158,13 +181,29 @@ class Combination(Plan):
 
 
 class Hadron(Plan):
-    def __init__(self,plan_path,alphabeta=2):
-        Plan.__init__(self,plan_path)
-        self.dose, self.fractions = get_Hadrondose_dict(pd.read_excel(plan_path, sheet_name='dose', index_col=0).to_dict(),
-            self.img)
-        self.dose_BED = { k: BED(v.get_fdata(),
-                                 self.fractions[k],
-                                 alphabeta) for k,v in self.dose.items()}
+    def __init__(self, config: PlanConfig, alphabeta: float = 2.0):
+        super().__init__(config)
+        if config.hadron is None:
+            raise ValueError("PlanConfig.hadron must be provided for hadron treatment.")
+
+        img = self.img
+        # Re-use your existing helper to handle resampling
+        dose_dict, frac_dict = get_Hadrondose_dict(
+            {"path": config.hadron.doses, "fractions": config.hadron.fractions},
+            img
+        )
+        self.dose = dose_dict
+        self.fractions = frac_dict
+        self.dose_BED = {
+            name: BED(dose.get_fdata(), self.fractions[name], alphabeta)
+            for name, dose in self.dose.items()
+        }
+        self.main_course = config.hadron.main_course
+
+    @classmethod
+    def from_excel(cls, excel_path: str, plan_id: str = "EXCEL_HADRON", alphabeta: float = 2.0):
+        cfg = PlanConfig.from_excel(plan_id=plan_id, excel_path=excel_path)
+        return cls(cfg, alphabeta=alphabeta)
 
     def get_BED_dose_dict(self,verbose=False):
         dose_dict = {}
@@ -196,12 +235,12 @@ class Hadron(Plan):
             print("       add the parameters in params.py file, or use one of these:")
             print(list(tcp_params.keys()))
             return 1
-        if "full" not in list(self.dose_BED.keys()):
+        if self.main_course not in list(self.dose_BED.keys()):
             print("Error: missing full treatment dose")
             print("       please check the xcel file ")
             return 1
         tcp_dict = {}
-        main_t = "full"
+        main_t = self.main_course
         if PTV:
             for k,v in self.PTV.items():
                 tcp_dict[k] = TCP(self.dose_BED[main_t][v.get_fdata()==1],
@@ -231,17 +270,49 @@ class Hadron(Plan):
         return dvh_dict
 
 class BNCT(Plan):
-    def __init__(self, plan_path):
-        super().__init__(plan_path)
-        self.dose = get_BNCTdose_dict(pd.read_excel(plan_path, sheet_name='bnct', index_col=0).to_dict()["path"])
-        self.GTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='GTV').to_dict())
-        self.CTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='CTV').to_dict())
-        self.PTV_boron  = get_boron_dict(pd.read_excel(plan_path, sheet_name='PTV').to_dict())
-        # Healthy Organs Masks
-        self.HOM_boron = get_boron_dict(pd.read_excel(plan_path, sheet_name='HOM').to_dict())
-        # ORGAN AT RISK
-        self.OAR, self.OAR_boron, self.limit_dose_OAR = get_OAR_masknboron_dict(pd.read_excel(plan_path, sheet_name='OAR').to_dict())
-        
+    def __init__(self, config: PlanConfig):
+        super().__init__(config)
+
+        # BNCT dose components
+        if config.bnct is None:
+            raise ValueError("PlanConfig.bnct must be provided for BNCT treatments.")
+        self.dose = {
+            name: nib.load(path)
+            for name, path in config.bnct.components.items()
+        }
+        # You expect keys: "B10","N14","n","g"
+        # but the data model allows extension if needed.
+
+        # Boron for each ROI type
+        self.GTV_boron = {
+            name: s.boron_conc for name, s in config.gtvs.items()
+        }
+        self.CTV_boron = {
+            name: s.boron_conc for name, s in config.ctvs.items()
+        }
+        self.PTV_boron = {
+            name: s.boron_conc for name, s in config.ptvs.items()
+        }
+        self.HOM_boron = {
+            name: s.boron_conc for name, s in config.homs.items()
+        }
+        self.OAR_boron = {
+            name: s.boron_conc for name, s in config.oars.items()
+        }
+
+        # OAR dose limits: build exactly what your methods expect:
+        self.limit_dose_OAR = {}
+        for name, s in config.oars.items():
+            max_d = None
+            mean_d = None
+            for c in s.constraints:
+                if c.kind == "Dmax":
+                    max_d = c.value
+                elif c.kind == "Dmean":
+                    mean_d = c.value
+            self.limit_dose_OAR[name] = {"max": max_d, "mean": mean_d}
+
+        # Then your existing attributes
         self.point_dose_max_OAR = None
         self.point_dose_limit_OAR = None
         self.point_dose_rate_OAR = None
@@ -249,7 +320,10 @@ class BNCT(Plan):
         self.irradiation_time = None
         self.dose_isoE = None
 
-        # self.set_irradiation_time()
+    @classmethod
+    def from_excel(cls, excel_path: str, plan_id: str = "EXCEL_BNCT"):
+        cfg = PlanConfig.from_excel(plan_id=plan_id, excel_path=excel_path)
+        return cls(cfg)
 
     def verbose(self):
         for k,v in self.dose.items():
