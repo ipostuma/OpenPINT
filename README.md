@@ -32,6 +32,24 @@ conda install -c conda-forge --file requirements.txt
 ## Usage
 The toolkit can be used from the command line or as a Python library. All CLI scripts live in `bin/` and expect the repository root on `PYTHONPATH` (handled internally by the scripts).
 
+### Add the module to Python path
+If you want to import `BNCTDosimetry` from outside the repository, add the repo root to `PYTHONPATH`:
+
+Linux / macOS (bash/zsh):
+```bash
+export PYTHONPATH=\"/path/to/bnct-dosimetry:$PYTHONPATH\"
+```
+
+Windows (PowerShell):
+```powershell
+$env:PYTHONPATH=\"C:\\path\\to\\bnct-dosimetry;$env:PYTHONPATH\"
+```
+
+Windows (CMD):
+```bat
+set PYTHONPATH=C:\\path\\to\\bnct-dosimetry;%PYTHONPATH%
+```
+
 ### Converting MCNP tallies
 ```bash
 python3 bin/sim_result_2_nifti.py \
@@ -76,6 +94,25 @@ print("Max IsoE dose:", isoe_dose.max())
 print("TCP values:", tcp)
 ```
 
+### Synthetic patient generation
+```python
+from BNCTDosimetry import SyntheticPatientGenerator, save_masks
+
+generator = SyntheticPatientGenerator(
+    shape=(120, 120, 120),
+    spacing=(1.0, 1.0, 1.0),
+    patient_radius_mm=30,
+    cylinder_height_mm=90,
+    sphere_radius_mm=10,
+    sphere_distance_mm=5,
+    skull_thickness_mm=5,
+    skin_thickness_mm=3,
+)
+
+masks = generator.generate_masks()
+save_masks(masks, "./outputs", scale_mm=(1.0, 1.0, 1.0))
+```
+
 ### Input data expectations
 - Dose and mask volumes must be provided as NIfTI files (`*.nii` or `*.nii.gz`).
 - BNCT treatment plans are stored in Excel with worksheets `ct`, `GTV`, `CTV`, `PTV`, `HOM`, and `dose` (see `BNCTDosimetry/treatment.py`).
@@ -83,6 +120,12 @@ print("TCP values:", tcp)
 
 ## Contributing
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on developing, testing, and submitting changes.
+
+## Testing
+Automated tests can be run with Python's built-in unittest:
+```bash
+python -m unittest discover -s tests
+```
 
 ## Changelog
 Release history is documented in [CHANGELOG.md](CHANGELOG.md).

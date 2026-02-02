@@ -90,6 +90,10 @@ target/
 # Jupyter Notebook
 .ipynb_checkpoints
 
+# Example outputs
+examples/**/*.nii.gz
+examples/**/*.json
+
 # IPython
 profile_default/
 ipython_config.py
