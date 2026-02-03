@@ -121,7 +121,7 @@ def generate_patient_skull_skin_sphere_masks(
         shape,
         pixel_spacing,
         sphere_radius_mm,
-        patient_radius_mm - sphere_radius_mm - sphere_distance_mm,
+        -patient_radius_mm + sphere_radius_mm + sphere_distance_mm,
     )
 
     skull_inner = brain_radius_mm

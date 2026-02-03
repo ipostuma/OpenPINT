@@ -4,10 +4,10 @@ from typing import Dict, Tuple
 import numpy as np
 import nibabel as nib
 
-from BNCTDosimetry.geometry import (
+from BNCTDosimetry.mcgenerator.geometry import (
     generate_patient_skull_skin_sphere_masks,
 )
-from BNCTDosimetry.nifti import nifti_from_mask
+from BNCTDosimetry.mcgenerator.nifti import nifti_from_mask
 
 
 @dataclass
@@ -62,7 +62,7 @@ class SyntheticPatientGenerator:
         }
 
         # Warn if any masks overlap
-        names = list(masks.keys())
+        names = [n for n in masks.keys() if n != "patient"]
         overlaps = []
         for i in range(len(names)):
             for j in range(i + 1, len(names)):

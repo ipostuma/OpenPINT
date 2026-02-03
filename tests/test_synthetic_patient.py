@@ -1,12 +1,12 @@
 import unittest
 import numpy as np
 
-from BNCTDosimetry.geometry import (
+from BNCTDosimetry.mcgenerator.geometry import (
     generate_cylindrical_hollow_mask,
     generate_patient_skull_skin_sphere_masks,
 )
-from BNCTDosimetry.nifti import nifti_from_mask
-from BNCTDosimetry.synthetic_patient import SyntheticPatientGenerator
+from BNCTDosimetry.mcgenerator.nifti import nifti_from_mask
+from BNCTDosimetry.mcgenerator.synthetic_patient import SyntheticPatientGenerator
 
 
 class TestSyntheticPatient(unittest.TestCase):
@@ -32,7 +32,7 @@ class TestSyntheticPatient(unittest.TestCase):
     def test_affine_centers_volume(self):
         shape = (10, 12, 14)
         mask = np.zeros(shape, dtype=np.uint8)
-        img = nifti_from_mask(mask, (2.0, 3.0, 4.0))
+        img = nifti_from_mask(mask, (2.0, 3.0, 4.0), edge_aligned=False)
 
         center_voxel = (np.array(shape, dtype=float) - 1.0) / 2.0
         voxel_h = np.array([*center_voxel, 1.0])
@@ -51,7 +51,7 @@ class TestSyntheticPatient(unittest.TestCase):
             skin_thickness_mm=2,
         )
         masks = gen.generate_masks()
-        self.assertEqual(set(masks.keys()), {"unified", "brain", "tumour", "skull", "skin"})
+        self.assertEqual(set(masks.keys()), {"patient", "brain", "tumour", "skull", "skin"})
         for mask in masks.values():
             self.assertEqual(mask.shape, (60, 60, 60))
 

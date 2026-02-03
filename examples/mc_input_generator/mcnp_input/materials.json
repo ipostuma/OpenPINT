@@ -1,0 +1,1140 @@
+{
+  "BONE": {
+    "mcnp_name": "m1022",
+    "density": 1.61,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.155
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.042
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.435
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "12024",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.103
+      },
+      {
+        "zaid": "20000.60c",
+        "fraction": -0.225
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": null
+  },
+  "BRAIN": {
+    "mcnp_name": "m1002",
+    "density": 1.04,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1002 lwtr.01"
+  },
+  "SKIN": {
+    "mcnp_name": "m1001",
+    "density": 1.09,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1001 lwtr.01"
+  },
+  "AIR": {
+    "mcnp_name": "m1023",
+    "density": 0.001205,
+    "composition": [
+      {
+        "zaid": "6012",
+        "fraction": -0.000124
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.755268
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.231781
+      },
+      {
+        "zaid": "18000",
+        "fraction": -0.012827
+      }
+    ],
+    "thermal_treatment": null
+  },
+  "GTV": {
+    "mcnp_name": "m1003",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.00296
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -4e-05
+      }
+    ],
+    "thermal_treatment": "mt1003 lwtr.01"
+  },
+  "BODY": {
+    "mcnp_name": "m1001",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1001 lwtr.01"
+  },
+  "CN2_L": {
+    "mcnp_name": "m1004",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.003
+      }
+    ],
+    "thermal_treatment": "mt1004 lwtr.01"
+  },
+  "CN2_R": {
+    "mcnp_name": "m1005",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.003
+      }
+    ],
+    "thermal_treatment": "mt1005 lwtr.01"
+  },
+  "CN78_L": {
+    "mcnp_name": "m1006",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.003
+      }
+    ],
+    "thermal_treatment": "mt1006 lwtr.01"
+  },
+  "CN78_R": {
+    "mcnp_name": "m1007",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.003
+      }
+    ],
+    "thermal_treatment": "mt1007 lwtr.01"
+  },
+  "CSF": {
+    "mcnp_name": "m1008",
+    "density": 1.0,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1008 lwtr.01"
+  },
+  "Ear_Inner_L": {
+    "mcnp_name": "m1009",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1009 lwtr.01"
+  },
+  "Ear_Inner_R": {
+    "mcnp_name": "m1010",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1010 lwtr.01"
+  },
+  "BrainStem": {
+    "mcnp_name": "m1011",
+    "density": 1.04,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1011 lwtr.01"
+  },
+  "Eye_L": {
+    "mcnp_name": "m1012",
+    "density": 1.0,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.096
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.195
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.057
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.646
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.001
+      }
+    ],
+    "thermal_treatment": "mt1012 lwtr.01"
+  },
+  "Eye_R": {
+    "mcnp_name": "m1013",
+    "density": 1.0,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.096
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.195
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.057
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.646
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.001
+      }
+    ],
+    "thermal_treatment": "mt1013 lwtr.01"
+  },
+  "Lens_L": {
+    "mcnp_name": "m1014",
+    "density": 1.07,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.096
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.195
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.057
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.646
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.001
+      }
+    ],
+    "thermal_treatment": "mt1014 lwtr.01"
+  },
+  "Lens_R": {
+    "mcnp_name": "m1015",
+    "density": 1.07,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.096
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.195
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.057
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.646
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.001
+      }
+    ],
+    "thermal_treatment": "mt1015 lwtr.01"
+  },
+  "Mandible": {
+    "mcnp_name": "m1016",
+    "density": 1.68,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.155
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.042
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.435
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "12024",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.103
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "20000.60c",
+        "fraction": -0.225
+      }
+    ],
+    "thermal_treatment": null
+  },
+  "Parotid_L": {
+    "mcnp_name": "m1017",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1017 lwtr.01"
+  },
+  "Parotid_R": {
+    "mcnp_name": "m1018",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1018 lwtr.01"
+  },
+  "SpinalCord10cm": {
+    "mcnp_name": "m1019",
+    "density": 1.04,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.107
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.145
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.022
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.712
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.004
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1019 lwtr.01"
+  },
+  "Submand_L": {
+    "mcnp_name": "m1020",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1020 lwtr.01"
+  },
+  "Submand_R": {
+    "mcnp_name": "m1021",
+    "density": 1.03,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.1
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.143
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.708
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.003
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.005
+      },
+      {
+        "zaid": "17000.60c",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "19000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": "mt1021 lwtr.01"
+  },
+  "Bone": {
+    "mcnp_name": "m1022",
+    "density": 1.61,
+    "composition": [
+      {
+        "zaid": "1001.60c",
+        "fraction": -0.034
+      },
+      {
+        "zaid": "6012",
+        "fraction": -0.155
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.042
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.435
+      },
+      {
+        "zaid": "11023.60c",
+        "fraction": -0.001
+      },
+      {
+        "zaid": "12024",
+        "fraction": -0.002
+      },
+      {
+        "zaid": "15031.60c",
+        "fraction": -0.103
+      },
+      {
+        "zaid": "20000.60c",
+        "fraction": -0.225
+      },
+      {
+        "zaid": "16000.60c",
+        "fraction": -0.002985
+      },
+      {
+        "zaid": "5010.42c",
+        "fraction": -1.5e-05
+      }
+    ],
+    "thermal_treatment": null
+  },
+  "Air": {
+    "mcnp_name": "m1023",
+    "density": 0.001205,
+    "composition": [
+      {
+        "zaid": "6012",
+        "fraction": -0.000124
+      },
+      {
+        "zaid": "7014.60c",
+        "fraction": -0.755268
+      },
+      {
+        "zaid": "8016.60c",
+        "fraction": -0.231781
+      },
+      {
+        "zaid": "18000",
+        "fraction": -0.012827
+      }
+    ],
+    "thermal_treatment": null
+  }
+}
