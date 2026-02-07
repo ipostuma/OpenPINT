@@ -106,7 +106,7 @@ def build_simulation_volume(mask_img: nib.Nifti1Image, p_mm: np.ndarray, verbose
         print("MCNP_P_min",MCNP_P_min)
         print("MCNP_P_max",MCNP_P_max)
     
-    return x_shape,y_shape,z_shape,universe_rpp,lattice_container,lattice_box
+    return x_shape,y_shape,z_shape,universe_rpp,lattice_container,lattice_box, [Xmin,Ymin,Zmin], [Xmax,Ymax,Zmax], [x_shape,y_shape,z_shape]
 
 def write_mcnp_input(dummy_path: str, out_path: str, replacements: Dict) -> None:
     with open(dummy_path, 'r') as f:
