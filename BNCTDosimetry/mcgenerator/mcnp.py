@@ -31,7 +31,7 @@ def build_lattice(mask_img: nib.Nifti1Image, air_label: int = 4) -> str:
     return textwrap.fill(lattice, width=80, initial_indent='       ', subsequent_indent='       ')
 
 
-def build_material_cells(mask_name: List[str], materials: Dict) -> str:
+def build_material_cells(mask_name: List[str], materials: Dict, AIR:str="AIR") -> List[str]:
     import textwrap
     lines = []
     for i, name in enumerate(mask_name):
@@ -39,7 +39,9 @@ def build_material_cells(mask_name: List[str], materials: Dict) -> str:
         line = f"{i+1} {m['mcnp_name'][1:]} -{m['density']} -1 u={i+1} imp:n,p=1 $ cell - {name}"
         line = textwrap.fill(line, width=80, initial_indent='', subsequent_indent='       ')
         lines.append(line)
-    return '\n'.join(lines)
+    air = materials[AIR]
+    mair = f"{air['mcnp_name'][1:]} -{air['density']}"
+    return '\n'.join(lines), mair
 
 
 def build_material_cards(mask_name: List[str], materials: Dict) -> str:

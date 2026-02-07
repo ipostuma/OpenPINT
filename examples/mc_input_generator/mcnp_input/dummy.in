@@ -3,7 +3,7 @@ c
 c CELL CARD
 c
 {material_cells_lattice}
-1000 0      100 -1  imp:n,p=1       $outside world
+1000 {Mair} 100 -1  imp:n,p=1       $outside world
 2000 0      1       imp:n,p=0
 c fill lattice universe
 100 0 -100 fill=101 imp:n,p = 1
