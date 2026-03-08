@@ -176,3 +176,7 @@ mcnp.in
 
 # latex
 overleaf/
+
+# specific files
+gen_pub_sim*
+*.out

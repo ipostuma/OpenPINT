@@ -67,52 +67,55 @@ def parse_args() -> argparse.Namespace:
         )
     )
     parser.add_argument(
-        "reference_image",
-        type=Path,
-        help="Reference NIfTI image used only to read voxel spacing.",
-    )
-    parser.add_argument(
         "-o",
         "--output-dir",
         type=Path,
         default=script_dir / "generated_case",
-        help="Directory where masks, SIM_mask.nii.gz, summary JSON, and mcnp.in are written.",
+        help="Directory where masks, SIM_mask.nii.gz, summary JSON, and mcnp.in are written. (default={:s}/generated_case)".format(str(script_dir)),
+    )
+    parser.add_argument(
+        "--voxel_spacing_mm",
+        type=float,
+        nargs=3,
+        default=(1, 1, 1),
+        metavar=("NX", "NY", "NZ"),
+        help="Reference NIfTI image used only to read voxel spacing.",
     )
     parser.add_argument(
         "--patient-radius-mm",
         type=positive_float,
         default=100.0,
-        help="Outer radius of the cylindrical phantom in mm.",
+        help="Outer radius of the cylindrical phantom in mm. (default=100.0 mm)",
     )
     parser.add_argument(
         "--cylinder-height-mm",
         type=positive_float,
         default=240.0,
-        help="Outer cylinder height in mm.",
+        help="Outer cylinder height in mm. (default=240.0 mm)",
     )
     parser.add_argument(
         "--tumour-radius-mm",
         type=positive_float,
         default=20.0,
-        help="Tumour sphere radius in mm.",
+        help="Tumour sphere radius in mm. (default=20.0 mm)",
     )
     parser.add_argument(
         "--tumour-depth-mm",
         type=positive_float,
         default=25.0,
-        help="Depth in mm from the cylindrical outer surface to the tumour center.",
+        help="Depth in mm from the cylindrical outer surface to the tumour center. (default=25.0 mm)",
     )
     parser.add_argument(
         "--skull-thickness-mm",
         type=nonnegative_float,
         default=5.0,
-        help="Skull thickness in mm.",
+        help="Skull thickness in mm. (default=5.0 mm)",
     )
     parser.add_argument(
         "--skin-thickness-mm",
         type=nonnegative_float,
         default=3.0,
-        help="Skin thickness in mm.",
+        help="Skin thickness in mm. (default=3.0 mm)",
     )
     parser.add_argument(
         "--shape",
@@ -128,13 +131,13 @@ def parse_args() -> argparse.Namespace:
         "--margin-voxels",
         type=int,
         default=0,
-        help="Extra voxels added on each side when --shape is not provided.",
+        help="Extra voxels added on each side when --shape is not provided. (default=0)",
     )
     parser.add_argument(
         "--bbox-padding-voxels",
         type=int,
         default=0,
-        help="Padding added around the tight patient bounding box before exporting the lattice.",
+        help="Padding added around the tight patient bounding box before exporting the lattice. (default=0)",
     )
     parser.add_argument(
         "--no-crop-to-patient-bbox",
@@ -160,21 +163,21 @@ def parse_args() -> argparse.Namespace:
         "--irradiation-point-mm",
         type=float,
         nargs=3,
-        default=(-130.0, 0.0, 0.0),
+        default=(-100.0, 0.0, 0.0),
         metavar=("X", "Y", "Z"),
-        help="Beam reference point in mm passed to build_simulation_volume.",
+        help="Beam reference point in mm passed to build_simulation_volume. Defaults to (-100, 0, 0).",
     )
     parser.add_argument(
         "--template",
         type=Path,
         default=script_dir / "mcnp_input" / "BSA.in",
-        help="MCNP template file. Defaults to the local BSA template.",
+        help="MCNP template file. Defaults to the local BSA template. (default={:s}/mcnp_input/BSA.in)".format(str(script_dir)),
     )
     parser.add_argument(
         "--materials",
         type=Path,
         default=script_dir / "mcnp_input" / "materials.json",
-        help="JSON file with the MCNP material definitions.",
+        help="JSON file with the MCNP material definitions. (default={:s}/mcnp_input/materials.json)".format(str(script_dir)),
     )
     return parser.parse_args()
 
@@ -384,7 +387,7 @@ def save_nifti_images(images: dict[str, nib.Nifti1Image], out_dir: Path) -> None
 
 def write_summary(
     path: Path,
-    reference_image: Path,
+    voxel_spacing: tuple[float, float, float],
     spacing_mm: tuple[float, float, float],
     initial_geometry_shape: tuple[int, int, int],
     exported_geometry_shape: tuple[int, int, int],
@@ -399,7 +402,7 @@ def write_summary(
     spacing_np = np.array(spacing_mm, dtype=np.float64)
     mesh_shape_np = np.array(mesh_shape, dtype=np.float64)
     summary = {
-        "reference_image": str(reference_image),
+        "voxel_spacing": [float(value) for value in voxel_spacing],
         "initial_geometry_shape_voxels": [int(value) for value in initial_geometry_shape],
         "geometry_shape_voxels": [int(value) for value in exported_geometry_shape],
         "geometry_voxel_mm": [float(value) for value in spacing_mm],
@@ -420,7 +423,6 @@ def write_summary(
 def main() -> int:
     args = parse_args()
 
-    reference_image = resolve_path(args.reference_image)
     output_dir = resolve_path(args.output_dir)
     template_path = resolve_path(args.template)
     materials_path = resolve_path(args.materials)
@@ -430,7 +432,7 @@ def main() -> int:
     if not materials_path.is_file():
         raise FileNotFoundError(f"materials file not found: {materials_path}")
 
-    spacing_mm = read_spacing_mm(reference_image)
+    spacing_mm = args.voxel_spacing_mm
     geometry_shape = compute_geometry_shape(
         spacing_mm=spacing_mm,
         patient_radius_mm=args.patient_radius_mm,
@@ -537,7 +539,7 @@ def main() -> int:
 
     summary = write_summary(
         path=output_dir / "case_summary.json",
-        reference_image=reference_image,
+        voxel_spacing=spacing_mm,
         spacing_mm=spacing_mm,
         initial_geometry_shape=geometry_shape,
         exported_geometry_shape=tuple(int(value) for value in sim_img.shape),
@@ -555,6 +557,7 @@ def main() -> int:
     print(f"Tumour center (mm): {tuple(summary['tumour_center_mm'])}")
     print(f"FMESH intervals (Sx, Sy, Sz): {tuple(summary['mesh_intervals'])}")
     print(f"FMESH voxel size (mm): {tuple(summary['mesh_voxel_mm'])}")
+    print(f"FMESH irradiation point (mm): {tuple(summary['irradiation_point_mm'])}")
     print(f"Generated files in: {output_dir}")
 
     return 0

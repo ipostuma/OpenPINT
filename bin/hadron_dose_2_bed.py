@@ -4,35 +4,85 @@
 
 import os
 import sys
-
-sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"BNCTDosimetry"))
-
-from dose.hadron import dose2BED
-from dose.io.utils import check_path
+from pathlib import Path
 import argparse
 
+# Allow imports when running this file directly from `bin/`.
+sys.path.append(
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "BNCTDosimetry",
+    )
+)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Resample hadron dose to CT space and convert it to BED."
+    )
+    parser.add_argument(
+        "hadron_dose_path",
+        type=Path,
+        help="Path to the NIfTI file containing the hadron dose map.",
+    )
+    parser.add_argument(
+        "orig_ct_path",
+        type=Path,
+        help="Path to the original CT NIfTI image used as target geometry.",
+    )
+    parser.add_argument(
+        "fractions",
+        type=int,
+        help="Number of fractions used in the BED model.",
+    )
+    parser.add_argument(
+        "ab",
+        type=float,
+        help="Alpha/Beta ratio for the BED model.",
+    )
+    parser.add_argument(
+        "-o",
+        "--output_path",
+        type=Path,
+        default=Path("."),
+        help="Output directory for the generated BED NIfTI (default: current directory).",
+    )
+    return parser.parse_args()
+
+
+def validate_args(args):
+    if not args.hadron_dose_path.is_file():
+        raise FileNotFoundError(
+            f"hadron_dose_path does not exist: {args.hadron_dose_path}"
+        )
+    if not args.orig_ct_path.is_file():
+        raise FileNotFoundError(f"orig_ct_path does not exist: {args.orig_ct_path}")
+    if args.fractions <= 0:
+        raise ValueError("fractions must be > 0.")
+    if args.ab <= 0:
+        raise ValueError("ab must be > 0.")
+
+
+def main():
+    args = parse_args()
+    validate_args(args)
+
+    # Import after parsing so `--help` works even when scientific dependencies
+    # (nibabel/skimage) are not available in the current environment.
+    from dose.hadron import dose2BED
+
+    # Ensure output directory exists before writing the BED map.
+    args.output_path.mkdir(parents=True, exist_ok=True)
+
+    dose2BED(
+        str(args.hadron_dose_path),
+        str(args.orig_ct_path),
+        args.ab,
+        args.fractions,
+        str(args.output_path),
+    )
+    return 0
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("hadron_dose_path", type=str, 
-       help="Path to the file containing the hadrotherapy dose")
-    parser.add_argument("orig_cd_path", type=str, 
-       help="path to the original CT image")
-    parser.add_argument("fractions",type=int,
-       help="number of fractions")
-    parser.add_argument("ab",type=float,
-       help="alpha/beta for the BED model")
-    parser.add_argument("-o", "--output_path", type=str, 
-       help="output path")
-    args = parser.parse_args()
-
-    hadron_path = check_path(args.hadron_dose_path,"hadron_dose_path")
-    orig_ct_path = check_path(args.orig_cd_path,"orig_cd_path")
-    ab = args.ab
-    nf = args.fractions
-    opath = "./"
-    if args.output_path:
-        opath = args.output_path
-
-    dose2BED(hadron_path,orig_ct_path,ab,nf,opath)
-
-    
+    raise SystemExit(main())

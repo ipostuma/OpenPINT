@@ -32,6 +32,15 @@ conda install -c conda-forge --file requirements.txt
 ## Usage
 The toolkit can be used from the command line or as a Python library. All CLI scripts live in `bin/` and expect the repository root on `PYTHONPATH` (handled internally by the scripts).
 
+### CLI scripts in `bin/`
+- `sim_result_2_nifti.py`: Reads an MCNP mesh tally file, maps it to the CT geometry using the provided simulation box shape/offset, and writes BNCT component volumes (`*_B10.nii.gz`, `*_N14.nii.gz`, `*_n.nii.gz`, `*_g.nii.gz`).
+- `sim_PHITS_result_2_nifti.py`: Same conversion workflow as above for PHITS outputs, using four mesh files provided in fixed component order (`B10`, `N14`, `n`, `g`).
+- `bnct_fractions_sum.py`: Loads a fractions CSV (`w`, `B10`, `N14`, `n`, `g` columns), computes weighted averages across fractions, and saves one summed NIfTI per component.
+- `bnct_tp_eval.py`: Loads a BNCT plan from Excel and prints treatment-evaluation metrics, including limiting OAR irradiation time, dose components at the limiting point, maximum IsoE dose, and TCP summaries.
+- `hadron_dose_2_bed.py`: Resamples a hadron dose map to the planning CT grid and converts physical dose to BED using the provided fraction count and alpha/beta ratio.
+- `nib_mask_subtract.py`: Performs voxel-wise mask subtraction (`mask1 \\ mask2`) to generate a shell-like mask and saves it as `<mask1>-<mask2>_shell.nii.gz`.
+- `nib_organ_at_risk.py`: Builds a limiting-organ mask by excluding air below a CT threshold and excluding voxels from masks listed in a CSV (`mask_path`, `foreground_value`).
+
 ### Add the module to Python path
 If you want to import `BNCTDosimetry` from outside the repository, add the repo root to `PYTHONPATH`:
 
