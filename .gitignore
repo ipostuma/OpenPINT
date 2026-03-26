@@ -180,3 +180,4 @@ overleaf/
 # specific files
 gen_pub_sim*
 *.out
+pub_sim*
