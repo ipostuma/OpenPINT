@@ -2,10 +2,22 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-import numpy as np
-import skimage.transform
-import matplotlib.pyplot as plt
 import os
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+try:
+    from skimage.transform import resize as _resize
+except ModuleNotFoundError:
+    _resize = None
+    from scipy.ndimage import zoom as _zoom
+
+RESAMPLE_ORDERS = {
+    "nearest": 0,
+    "linear": 1,
+    "cubic": 3,
+}
 
 def writeD2_cvs(name,dose,pxs):
     f = open(name,"w")
@@ -57,14 +69,30 @@ def fmt(x):
         s = f"{x:.0f}"
     return rf"{s} \%" if plt.rcParams["text.usetex"] else f"{s} %"
 
-def reshape_dm(dm,dim,shape,offset,verbose=False):
-    dmo = skimage.transform.resize(dm,
-                                   dim,
-                                   mode='constant',
-                                   cval=0,
-                                   anti_aliasing=True,
-                                   preserve_range=True,
-                                   order=3)
+def _resize_dm(dm, dim, method="cubic"):
+    if method not in RESAMPLE_ORDERS:
+        raise ValueError(
+            "Unsupported resampling method '{}'. Expected one of {}.".format(
+                method, sorted(RESAMPLE_ORDERS)
+            )
+        )
+    order = RESAMPLE_ORDERS[method]
+    if _resize is not None:
+        return _resize(dm,
+                       dim,
+                       mode='constant',
+                       cval=0,
+                       anti_aliasing=(order > 0),
+                       preserve_range=True,
+                       order=order)
+
+    # Fallback for environments without scikit-image. This keeps the
+    # conversion scripts usable when scikit-image is unavailable.
+    zoom_factors = tuple(dst / src for dst, src in zip(dim, dm.shape))
+    return _zoom(dm, zoom=zoom_factors, order=order, mode='constant', cval=0.0)
+
+def reshape_dm(dm,dim,shape,offset,verbose=False,method="cubic"):
+    dmo = _resize_dm(dm, dim, method=method)
     
     x0 = offset[0]
     y0 = offset[1]

@@ -53,6 +53,86 @@ isoE = {
     }
 }
 
+weighted = {
+    "coderre_tumor": {
+        "rbe_boro": 3.8,     # BPA, 9L gliosarcoma tumor control (Coderre 1993)
+        "rbe_thn": 3.2,      # 14N(n,p) component
+        "rbe_fastn": 3.2,    # inferred: current code separates fast n from N14, source reports a single neutron RBE
+        "rbe_g": 1.0         # reference photons
+    },
+    "coderre_healthy_tissue": {
+        "rbe_boro": 1.3,     # BPA, human brain/CNS tolerance (Coderre 2004)
+        "rbe_thn": 3.2,      # 14N(n,p) component used in the same clinical convention
+        "rbe_fastn": 3.2,    # inferred for the separated fast-neutron dose term used in this codebase
+        "rbe_g": 1.0
+    },
+    # Tissue weighting presets compiled in Postuma et al., Biology 2021, 10(3), 174, Table 3
+    # https://doi.org/10.3390/biology10030174
+    # The tissue-to-paper mapping below is inferred from the table-level references:
+    # - brain, skin, kidney, bladder, tumor: Coderre et al., Technol. Cancer Res. Treat. 2003
+    #   https://doi.org/10.1177/153303460300200502
+    # - liver: Suzuki et al., Cancer Sci. 2000
+    #   https://doi.org/10.1111/j.1349-7006.2000.tb00885.x
+    # - lung: Kiger et al., Radiat. Res. 2008
+    #   https://doi.org/10.1667/RR1266.1
+    # Table 3 reports one neutron weighting factor (RBE_n) per tissue. In this
+    # codebase N14 and fast-neutron terms are stored separately, so the same
+    # RBE_n value is applied to both "rbe_thn" and "rbe_fastn".
+    # Coderre et al. 2003 review values
+    "biology2021_brain": {
+        "rbe_boro": 1.3,
+        "rbe_thn": 3.2,
+        "rbe_fastn": 3.2,
+        "rbe_g": 1.0,
+        "boron_conc": 15.0
+    },
+    "biology2021_skin": {
+        "rbe_boro": 2.5,
+        "rbe_thn": 2.5,
+        "rbe_fastn": 2.5,
+        "rbe_g": 1.0,
+        "boron_conc": 22.5
+    },
+    # Suzuki et al. 2000 liver values
+    "biology2021_liver": {
+        "rbe_boro": 4.2,
+        "rbe_thn": 3.2,
+        "rbe_fastn": 3.2,
+        "rbe_g": 1.0,
+        "boron_conc": 15.0
+    },
+    # Kiger et al. 2008 lung values
+    "biology2021_lung": {
+        "rbe_boro": 1.3,
+        "rbe_thn": 3.2,
+        "rbe_fastn": 3.2,
+        "rbe_g": 1.0,
+        "boron_conc": 15.0
+    },
+    # Coderre et al. 2003 review values
+    "biology2021_kidney": {
+        "rbe_boro": 1.3,
+        "rbe_thn": 3.2,
+        "rbe_fastn": 3.2,
+        "rbe_g": 1.0,
+        "boron_conc": 75.0
+    },
+    "biology2021_bladder": {
+        "rbe_boro": 1.3,
+        "rbe_thn": 3.2,
+        "rbe_fastn": 3.2,
+        "rbe_g": 1.0,
+        "boron_conc": 15.0
+    },
+    "biology2021_tumor": {
+        "rbe_boro": 5.3,
+        "rbe_thn": 2.2,
+        "rbe_fastn": 2.2,
+        "rbe_g": 1.0,
+        "boron_conc": 52.5
+    }
+}
+
 tcp  = {
     "Mandy_2017" : {
         "Ar" : 0.02957,

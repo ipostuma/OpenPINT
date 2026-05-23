@@ -19,9 +19,19 @@ Tally_Number = {"B10" : 14,
                 "g" : 44}
 
 # get dose distribution from mesh tally output
-def get_dm(mesh_file, tally_num):
+def get_dm_and_relerr(mesh_file, tally_num):
     mcnp_mesh = rmm.read_mcnp_mesh(mesh_file,tally_num)
-    return mcnp_mesh.result[0,:,:,:,0,-2]
+    tally = mcnp_mesh.result[0,:,:,:,0]
+    return tally[:,:,:,-2], tally[:,:,:,-1]
+
+def get_dm(mesh_file, tally_num):
+    values, _ = get_dm_and_relerr(mesh_file, tally_num)
+    return values
+
+def get_dm_relerr(mesh_file, tally_num):
+    _, relerr = get_dm_and_relerr(mesh_file, tally_num)
+    return relerr
+
 def get_dm_phits(mesh_file):
     mcnp_mesh = rpm.read_phits_mesh(mesh_file)
     return mcnp_mesh.result[0,:,:,:,0]
@@ -30,6 +40,7 @@ def get_dose_components(mesh_file_path,
                     ct_file_path,
                     sim_rejon_shape,
                     offset,
+                    resample_method="cubic",
                     save=True,
                     ofile="BNCT"):
     # loop through tally number to get doses
@@ -42,7 +53,8 @@ def get_dose_components(mesh_file_path,
     dm_new = { k : reshape_dm(v,
        sim_rejon_shape,
        img_shape,
-       offset) for k,v in dm.items()}
+       offset,
+       method=resample_method) for k,v in dm.items()}
 
     # create and save new nifti images
     if save:
@@ -53,10 +65,32 @@ def get_dose_components(mesh_file_path,
 
     return dm_new
 
+def get_dose_component_sigmas(mesh_file_path,
+                    ct_file_path,
+                    sim_rejon_shape,
+                    offset,
+                    resample_method="cubic"):
+    sigma = {}
+    for key, tally_num in Tally_Number.items():
+        values, relerr = get_dm_and_relerr(mesh_file_path, tally_num)
+        sigma[key] = values * relerr
+
+    img_shape = nib.load(ct_file_path).shape
+    sigma_new = {
+        key: reshape_dm(value,
+                        sim_rejon_shape,
+                        img_shape,
+                        offset,
+                        method=resample_method)
+        for key, value in sigma.items()
+    }
+    return sigma_new
+
 def get_dose_components_phits(mesh_files,
                     ct_file_path,
                     sim_rejon_shape,
                     offset,
+                    resample_method="cubic",
                     save=True,
                     ofile="BNCT"):
     mesh_file_dict = {k:v for k,v in zip(Tally_Number.keys(),mesh_files)}
@@ -70,7 +104,8 @@ def get_dose_components_phits(mesh_files,
     dm_new = { k : reshape_dm(v,
        sim_rejon_shape,
        img_shape,
-       offset) for k,v in dm.items()}
+       offset,
+       method=resample_method) for k,v in dm.items()}
 
     # create and save new nifti images
     if save:

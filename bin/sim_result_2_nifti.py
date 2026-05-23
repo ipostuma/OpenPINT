@@ -54,6 +54,15 @@ def parse_args():
             "Saved files will be named <prefix>_B10.nii.gz, <prefix>_N14.nii.gz, etc."
         ),
     )
+    parser.add_argument(
+        "--resample-method",
+        choices=("nearest", "linear", "cubic"),
+        default="cubic",
+        help=(
+            "Interpolation used to resize the MCNP mesh onto the requested CT "
+            "sub-volume grid (default: cubic)."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -86,6 +95,7 @@ def main():
         str(args.ct_file_path),
         tuple(args.sim_region_shape),
         tuple(args.offset),
+        resample_method=args.resample_method,
         save=True,
         ofile=str(args.ofile),
     )

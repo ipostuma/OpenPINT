@@ -58,6 +58,43 @@ def build_material_cards(mask_name: List[str], materials: Dict) -> str:
         blocks.append(block)
     return '\n'.join(blocks)
 
+
+def matrix_to_mcnp_rotation_block(rotation: np.ndarray) -> tuple[float, ...]:
+    """Return the row-major 9-coefficient MCNP rotation block for a matrix."""
+    rotation = np.asarray(rotation, dtype=float)
+    if rotation.shape != (3, 3):
+        raise ValueError("rotation must be a 3x3 matrix")
+    return tuple(float(value) for value in rotation.reshape(9))
+
+
+def format_mcnp_tr_card(
+    tr_id: int,
+    translation_cm: np.ndarray,
+    rotation: np.ndarray,
+    precision: int = 6,
+) -> str:
+    """Format a standard MCNP TR card from translation and rotation matrix."""
+    translation_cm = np.asarray(translation_cm, dtype=float)
+    if translation_cm.shape != (3,):
+        raise ValueError("translation_cm must be a 3-vector")
+
+    coeffs = matrix_to_mcnp_rotation_block(rotation)
+    fmt = f"{{:.{precision}f}}"
+    t = " ".join(fmt.format(value) for value in translation_cm)
+    rows = [
+        " ".join(fmt.format(value) for value in coeffs[0:3]),
+        " ".join(fmt.format(value) for value in coeffs[3:6]),
+        " ".join(fmt.format(value) for value in coeffs[6:9]),
+    ]
+    return "\n".join(
+        [
+            f"TR{int(tr_id)}   {t}",
+            f"       {rows[0]}",
+            f"       {rows[1]}",
+            f"       {rows[2]}",
+        ]
+    )
+
 def build_simulation_volume(mask_img: nib.Nifti1Image, p_mm: np.ndarray, verbose=False) -> list:
     Affine_D = np.diag(mask_img.affine[0:3,0:3])
     Affine_P = np.round(mask_img.affine[0:3,3],4)

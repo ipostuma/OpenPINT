@@ -8,6 +8,7 @@ from skimage.transform import resize
 from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_single, BED, Dw
 from dose.Model_db.params import isoE as isoE_params
 from dose.Model_db.params import tcp as tcp_params
+from dose.Model_db.params import weighted as weighted_params
 from dose.io.utils import get_dvh
 import os
 import numpy as np
@@ -16,6 +17,42 @@ import pandas as pd
 from BNCTDosimetry.data_model import PlanConfig, ROIType
 
 dose_components = ["B10", "N14", "n", "g"]
+
+weighted_param_keys = ("rbe_boro", "rbe_thn", "rbe_fastn", "rbe_g")
+
+def resolve_weighted_params(weighting):
+    if isinstance(weighting, str):
+        if weighting not in weighted_params:
+            raise ValueError(
+                "Unknown weighted-dose parameter set '{}'. Available sets: {}".format(
+                    weighting,
+                    list(weighted_params.keys())
+                )
+            )
+        weighting = weighted_params[weighting]
+
+    if isinstance(weighting, dict):
+        missing = [k for k in weighted_param_keys if k not in weighting]
+        if missing:
+            raise ValueError(
+                "Weighted-dose parameter dict is missing keys: {}".format(missing)
+            )
+        return tuple(weighting[k] for k in weighted_param_keys)
+
+    try:
+        weighting = tuple(weighting)
+    except TypeError as exc:
+        raise TypeError(
+            "Weighted-dose parameters must be a preset name, a dict, or a 4-value sequence."
+        ) from exc
+
+    if len(weighting) != 4:
+        raise ValueError(
+            "Weighted-dose parameter sequences must contain 4 values: "
+            "[rbe_boro, rbe_thn, rbe_fastn, rbe_g]."
+        )
+
+    return weighting
 
 def get_nifty_from_list(nib_path_list):
     names = { os.path.basename(n).split(".nii")[0]:n for n in nib_path_list}
@@ -349,6 +386,7 @@ class BNCT(Plan):
         return dep_dose
 
     def get_eq_dose(self,boron_conc,RBE_BNng):
+        RBE_BNng = resolve_weighted_params(RBE_BNng)
         eq_dose = Dw(self.dose["B10"].get_fdata(),
                       self.dose["N14"].get_fdata(),
                       self.dose["n"].get_fdata(),
@@ -433,6 +471,7 @@ class BNCT(Plan):
         if self.irradiation_time is None:
             print("Error: set irradiation time first")
             return 0
+        RBE_BNng = resolve_weighted_params(RBE_BNng)
         dose10B =  self.dose["B10"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
         dose14N =  self.dose["N14"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
         dosen   =  self.dose["n"].get_fdata()[self.GTV[k_GTV].get_fdata()==1]
@@ -687,4 +726,3 @@ def plot_dose(dose,img,mask_dict):
 
     plt.show()
     plt.close()
-
