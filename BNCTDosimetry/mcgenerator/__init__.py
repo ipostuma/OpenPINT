@@ -52,7 +52,14 @@ from BNCTDosimetry.mcgenerator.patient_positioning import (
     first_air_voxel_along_ray,
     compute_patient_mcnp_transform,
 )
-from BNCTDosimetry.mcgenerator.plotting import plot_mask_POINT_from_nifti
+from BNCTDosimetry.mcgenerator.plotting import (
+    plot_mask_POINT_from_nifti,
+    plot_patient_entry_point_definition,
+    plot_patient_entry_alignment_at_beam_port,
+    plot_patient_entry_alignment_3d_pyvista,
+    plot_patient_entry_alignment_3d_matplotlib,
+    export_patient_entry_alignment_paraview,
+)
 
 __all__ = [
     "meshgrid",
@@ -91,6 +98,11 @@ __all__ = [
     "matrix_to_mcnp_rotation_block",
     "format_mcnp_tr_card",
     "plot_mask_POINT_from_nifti",
+    "plot_patient_entry_point_definition",
+    "plot_patient_entry_alignment_at_beam_port",
+    "plot_patient_entry_alignment_3d_pyvista",
+    "plot_patient_entry_alignment_3d_matplotlib",
+    "export_patient_entry_alignment_paraview",
     "build_simulation_volume",
     "MCNPLocalFrame",
     "AirVoxelSearchResult",

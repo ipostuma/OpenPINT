@@ -181,3 +181,17 @@ overleaf/
 gen_pub_sim*
 *.out
 pub_sim*
+examples/patient_rotation/generated_case
+
+# 3d image files
+*.stl
+*.obj
+*.vtk
+*.vtkm
+*.vtu
+*.vtp
+*.vtr
+*.vts
+*.vtp
+*.vtm
+*.gltf

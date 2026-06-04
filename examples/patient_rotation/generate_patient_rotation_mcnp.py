@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import platform
 import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import nibabel as nib
 import numpy as np
 
@@ -24,10 +27,15 @@ from BNCTDosimetry.mcgenerator import (  # noqa: E402
     compute_closest_skin_point_ras,
     compute_patient_entry_mcnp_transform,
     compute_tumor_centroid_ras,
+    export_patient_entry_alignment_paraview,
     extract_patient_surface_mask_from_ct,
     format_mcnp_tr_card,
     meshgrid,
     nifti_from_mask,
+    plot_patient_entry_alignment_at_beam_port,
+    plot_patient_entry_alignment_3d_matplotlib,
+    plot_patient_entry_alignment_3d_pyvista,
+    plot_patient_entry_point_definition,
     save_bbox_json,
     write_mcnp_input,
 )
@@ -190,6 +198,70 @@ def main() -> int:
         gamma_deg=0.0,
     )
 
+    figures_dir = output_dir / "beam_alignment"
+    point_fig, _ = plot_patient_entry_point_definition(
+        surface_mask=patient_surface_mask,
+        gtv_mask=mask_images["GTV"].get_fdata() > 0.5,
+        positioning=positioning,
+        output_png=figures_dir / "point_definition.png",
+        output_pdf=figures_dir / "point_definition.pdf",
+    )
+    alignment_fig, _ = plot_patient_entry_alignment_at_beam_port(
+        surface_mask=patient_surface_mask,
+        gtv_mask=mask_images["GTV"].get_fdata() > 0.5,
+        positioning=positioning,
+        output_png=figures_dir / "aligned_patient_at_beam_port.png",
+        output_pdf=figures_dir / "aligned_patient_at_beam_port.pdf",
+    )
+    plt.close(point_fig)
+    plt.close(alignment_fig)
+    can_attempt_3d_render = (
+        platform.system() != "Darwin"
+        or os.environ.get("PYVISTA_ENABLE_3D_RENDER") == "1"
+    )
+    rendered_pyvista_3d = False
+    try:
+        plot_patient_entry_alignment_3d_pyvista(
+            mask_images=mask_images,
+            ct_img=ct_img,
+            positioning=positioning,
+            output_png=figures_dir / "aligned_patient_3d.png" if can_attempt_3d_render else None,
+            output_gltf=figures_dir / "aligned_patient_3d_pyvista.gltf",
+            off_screen=True,
+        )
+        if can_attempt_3d_render:
+            rendered_pyvista_3d = True
+    except ImportError as exc:
+        print(f"Skipping 3D PyVista scene: {exc}")
+    except RuntimeError as exc:
+        print(f"Skipping 3D PyVista scene: {exc}")
+
+    if not can_attempt_3d_render:
+        print(
+            "Skipping 3D PyVista PNG screenshot on macOS headless run. "
+            "Set PYVISTA_ENABLE_3D_RENDER=1 in an environment with OpenGL rendering."
+        )
+    if not rendered_pyvista_3d:
+        mpl_3d_fig, _ = plot_patient_entry_alignment_3d_matplotlib(
+            mask_images=mask_images,
+            ct_img=ct_img,
+            positioning=positioning,
+            output_png=figures_dir / "aligned_patient_3d_matplotlib.png",
+            output_pdf=figures_dir / "aligned_patient_3d_matplotlib.pdf",
+        )
+        plt.close(mpl_3d_fig)
+    try:
+        export_patient_entry_alignment_paraview(
+            mask_images=mask_images,
+            ct_img=ct_img,
+            positioning=positioning,
+            output_vtm=figures_dir / "aligned_patient_3d_paraview.vtm",
+            output_stl_dir=figures_dir / "aligned_patient_3d_stl",
+            max_cells_per_block=20000,
+        )
+    except ImportError as exc:
+        print(f"Skipping ParaView VTK scene export: {exc}")
+
     lattice = build_lattice(sim_img, air_label=4)
     materials_path = REPO_ROOT / "examples" / "mc_input_generator" / "mcnp_input" / "materials.json"
     template_path = REPO_ROOT / "examples" / "mc_input_generator" / "mcnp_input" / "BSA.in"
@@ -280,6 +352,7 @@ def main() -> int:
     print("MCNP transform card:")
     print(transform_card)
     print(f"Generated MCNP input: {output_dir / 'mcnp.in'}")
+    print(f"Generated beam-alignment figures: {figures_dir}")
 
     return 0
 
