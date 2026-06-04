@@ -30,6 +30,8 @@ from BNCTDosimetry.mcgenerator import (  # noqa: E402
     export_patient_entry_alignment_paraview,
     extract_patient_surface_mask_from_ct,
     format_mcnp_tr_card,
+    generate_cylinder_mask,
+    generate_cylindrical_hollow_mask,
     meshgrid,
     nifti_from_mask,
     plot_patient_entry_alignment_at_beam_port,
@@ -61,21 +63,46 @@ def generate_cylindrical_patient_with_y_tumour(
 ) -> tuple[dict[str, np.ndarray], np.ndarray, nib.Nifti1Image]:
     """Build masks and a simple HU CT for a cylinder along Z with tumour on +Y."""
     x, y, z = meshgrid(shape, spacing_mm)
-    r2 = x**2 + y**2
-    within_height = np.abs(z) <= cylinder_height_mm / 2.0
 
-    patient = (r2 <= patient_radius_mm**2) & within_height
+    brain_radius_mm = patient_radius_mm - skull_thickness_mm - skin_thickness_mm
+    brain_height_mm = cylinder_height_mm - 2.0 * (skull_thickness_mm + skin_thickness_mm)
+    if brain_radius_mm <= 0:
+        raise ValueError("patient radius must be larger than skull + skin thickness")
+    if brain_height_mm <= 0:
+        raise ValueError("cylinder height must be larger than twice the skull + skin thickness")
 
     skin_inner_radius_mm = patient_radius_mm - skin_thickness_mm
-    skull_inner_radius_mm = skin_inner_radius_mm - skull_thickness_mm
+    skin = generate_cylindrical_hollow_mask(
+        shape,
+        spacing_mm,
+        skin_thickness_mm,
+        patient_radius_mm,
+        cylinder_height_mm,
+    ).astype(bool)
+    skull = generate_cylindrical_hollow_mask(
+        shape,
+        spacing_mm,
+        skull_thickness_mm,
+        skin_inner_radius_mm,
+        cylinder_height_mm - 2.0 * skin_thickness_mm,
+    ).astype(bool)
+    brain = generate_cylinder_mask(
+        shape,
+        spacing_mm,
+        brain_radius_mm,
+        brain_height_mm,
+    ).astype(bool)
+    patient = generate_cylinder_mask(
+        shape,
+        spacing_mm,
+        patient_radius_mm,
+        cylinder_height_mm,
+    ).astype(bool)
 
-    skin = patient & (r2 >= skin_inner_radius_mm**2)
-    skull = (
-        (r2 < skin_inner_radius_mm**2)
-        & (r2 >= skull_inner_radius_mm**2)
-        & within_height
-    )
-    brain = (r2 < skull_inner_radius_mm**2) & within_height
+    if not np.array_equal(patient, skin | skull | brain):
+        raise RuntimeError(
+            "Generated skin, skull, and brain masks do not fill the patient volume."
+        )
 
     tumour_center_mm = np.array(
         [0.0, patient_radius_mm - tumour_depth_mm, 0.0],
