@@ -10,7 +10,7 @@ import numpy as np
 def subtract(mask1_path,mask2_path,opath):
     mask1_nii = nib.load(mask1_path)
     mask2_nii = nib.load(mask2_path)
-    # definisco una maschera del ptv_ld senza l'interno dell'hd
+    # Build a shell mask from mask1 by removing the mask2 interior.
     sub = mask1_nii.get_fdata().copy()
     sub[mask2_nii.get_fdata()==1] = 0
     dump = nib.Nifti1Image(sub, 
@@ -49,5 +49,3 @@ def limiting_organ(ct_path,masks,foregrounds,opath,air_thresh,save=True,test_i="
             "organ_at_risk{}.nii.gz".format(test_i))
         nib.save(dump,ofile)
     return lim_o_mask
-
-    

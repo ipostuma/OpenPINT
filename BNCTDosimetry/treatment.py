@@ -2,14 +2,20 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-from re import I
 import nibabel as nib
 from skimage.transform import resize
-from dose.Model_db.models import sum_doses, isoE, TCP, Disoe_ht_single, BED, Dw
-from dose.Model_db.params import isoE as isoE_params
-from dose.Model_db.params import tcp as tcp_params
-from dose.Model_db.params import weighted as weighted_params
-from dose.io.utils import get_dvh
+from BNCTDosimetry.dose.Model_db.models import (
+    BED,
+    Disoe_ht_single,
+    Dw,
+    TCP,
+    isoE,
+    sum_doses,
+)
+from BNCTDosimetry.dose.Model_db.params import isoE as isoE_params
+from BNCTDosimetry.dose.Model_db.params import tcp as tcp_params
+from BNCTDosimetry.dose.Model_db.params import weighted as weighted_params
+from BNCTDosimetry.dose.io.utils import get_dvh
 import os
 import numpy as np
 import matplotlib.pyplot as plt
