@@ -1,10 +1,11 @@
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 import nibabel as nib
 
 from BNCTDosimetry.mcgenerator.geometry import (
+    generate_sphere_mask_at_center,
     generate_patient_skull_skin_sphere_masks,
 )
 from BNCTDosimetry.mcgenerator.nifti import nifti_from_mask
@@ -25,6 +26,56 @@ class SyntheticPatientGenerator:
     sphere_distance_mm: float
     skull_thickness_mm: float
     skin_thickness_mm: float
+    sphere_center_mm: Optional[Tuple[float, float, float]] = None
+
+    def tumour_center_mm(self) -> np.ndarray:
+        """Return the configured tumour centroid in centered-grid millimetres."""
+        if self.sphere_center_mm is not None:
+            center = np.asarray(self.sphere_center_mm, dtype=float)
+            if center.shape != (3,):
+                raise ValueError("sphere_center_mm must be a three-element coordinate")
+            self._validate_tumour_center(center)
+            return center
+
+        return np.array(
+            [
+                -self.patient_radius_mm
+                + self.sphere_radius_mm
+                + self.sphere_distance_mm,
+                0.0,
+                0.0,
+            ],
+            dtype=float,
+        )
+
+    def sample_random_tumour_center_mm(self, seed=None) -> np.ndarray:
+        """Sample a tumour centroid uniformly from the usable cylinder volume."""
+        radial_limit = self.patient_radius_mm - self.sphere_radius_mm
+        axial_limit = self.cylinder_height_mm / 2.0 - self.sphere_radius_mm
+        if radial_limit < 0 or axial_limit < 0:
+            raise ValueError("tumour radius is too large for the patient cylinder")
+
+        rng = np.random.default_rng(seed)
+        radius = radial_limit * np.sqrt(rng.random())
+        angle = rng.uniform(0.0, 2.0 * np.pi)
+        center = np.array(
+            [
+                radius * np.cos(angle),
+                radius * np.sin(angle),
+                rng.uniform(-axial_limit, axial_limit),
+            ],
+            dtype=float,
+        )
+        self._validate_tumour_center(center)
+        return center
+
+    def _validate_tumour_center(self, center: np.ndarray) -> None:
+        radial_extent = np.linalg.norm(center[:2]) + self.sphere_radius_mm
+        axial_extent = abs(center[2]) + self.sphere_radius_mm
+        if radial_extent > self.patient_radius_mm + 1e-9:
+            raise ValueError("tumour must fit within the cylindrical patient radius")
+        if axial_extent > self.cylinder_height_mm / 2.0 + 1e-9:
+            raise ValueError("tumour must fit within the cylindrical patient height")
 
     def generate_masks(self) -> Dict[str, np.ndarray]:
         brain_mask, tumour_mask, skull_mask, skin_mask = (
@@ -39,6 +90,13 @@ class SyntheticPatientGenerator:
                 self.skin_thickness_mm,
             )
         )
+        if self.sphere_center_mm is not None:
+            tumour_mask = generate_sphere_mask_at_center(
+                self.shape,
+                self.spacing,
+                self.sphere_radius_mm,
+                self.tumour_center_mm(),
+            )
 
         # Ensure the tumour overrides any overlap with other masks.
         tumour_bool = tumour_mask.astype(bool)

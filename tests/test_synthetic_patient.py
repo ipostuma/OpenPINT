@@ -74,6 +74,72 @@ class TestSyntheticPatient(unittest.TestCase):
         for mask in masks.values():
             self.assertEqual(mask.shape, (60, 60, 60))
 
+    def test_generator_accepts_explicit_tumour_center(self):
+        gen = SyntheticPatientGenerator(
+            shape=(80, 80, 80),
+            spacing=(1.0, 1.0, 1.0),
+            patient_radius_mm=30,
+            cylinder_height_mm=60,
+            sphere_radius_mm=4,
+            sphere_distance_mm=5,
+            skull_thickness_mm=4,
+            skin_thickness_mm=2,
+            sphere_center_mm=(8.0, -6.0, 10.0),
+        )
+
+        tumour_indices = np.argwhere(gen.generate_masks()["tumour"])
+        coordinate_centroid = (
+            tumour_indices - np.array(gen.shape, dtype=float) / 2.0 + 0.5
+        ) * np.array(gen.spacing)
+
+        self.assertTrue(
+            np.allclose(
+                coordinate_centroid.mean(axis=0),
+                gen.tumour_center_mm(),
+                atol=0.25,
+            )
+        )
+
+    def test_random_tumour_center_is_reproducible_and_contained(self):
+        gen = SyntheticPatientGenerator(
+            shape=(80, 80, 80),
+            spacing=(1.0, 1.0, 1.0),
+            patient_radius_mm=30,
+            cylinder_height_mm=60,
+            sphere_radius_mm=4,
+            sphere_distance_mm=5,
+            skull_thickness_mm=4,
+            skin_thickness_mm=2,
+        )
+
+        center = gen.sample_random_tumour_center_mm(seed=42)
+
+        self.assertTrue(np.allclose(center, gen.sample_random_tumour_center_mm(seed=42)))
+        self.assertLessEqual(
+            np.linalg.norm(center[:2]) + gen.sphere_radius_mm,
+            gen.patient_radius_mm,
+        )
+        self.assertLessEqual(
+            abs(center[2]) + gen.sphere_radius_mm,
+            gen.cylinder_height_mm / 2.0,
+        )
+
+    def test_explicit_tumour_center_must_fit_inside_patient(self):
+        gen = SyntheticPatientGenerator(
+            shape=(80, 80, 80),
+            spacing=(1.0, 1.0, 1.0),
+            patient_radius_mm=30,
+            cylinder_height_mm=60,
+            sphere_radius_mm=4,
+            sphere_distance_mm=5,
+            skull_thickness_mm=4,
+            skin_thickness_mm=2,
+            sphere_center_mm=(28.0, 0.0, 0.0),
+        )
+
+        with self.assertRaisesRegex(ValueError, "fit within"):
+            gen.generate_masks()
+
     def test_patient_rotation_example_has_closed_skin_and_skull_caps(self):
         example = load_patient_rotation_example()
         shape = (120, 120, 140)

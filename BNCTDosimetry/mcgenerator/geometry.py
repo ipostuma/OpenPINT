@@ -83,11 +83,27 @@ def generate_sphere_mask(
     sphere_distance_mm,
 ):
     """Generate a sphere centered on +X axis at sphere_distance_mm."""
+    return generate_sphere_mask_at_center(
+        shape,
+        pixel_spacing,
+        sphere_radius_mm,
+        (sphere_distance_mm, 0.0, 0.0),
+    )
+
+
+def generate_sphere_mask_at_center(
+    shape,
+    pixel_spacing,
+    sphere_radius_mm,
+    sphere_center_mm,
+):
+    """Generate a sphere at an explicit centered-grid coordinate in mm."""
     X, Y, Z = meshgrid(shape, pixel_spacing)
 
-    x0 = sphere_distance_mm
-    y0 = 0.0
-    z0 = 0.0
+    sphere_center_mm = np.asarray(sphere_center_mm, dtype=float)
+    if sphere_center_mm.shape != (3,):
+        raise ValueError("sphere_center_mm must be a three-element coordinate")
+    x0, y0, z0 = sphere_center_mm
 
     mask = (X - x0) ** 2 + (Y - y0) ** 2 + (Z - z0) ** 2 <= sphere_radius_mm ** 2
     return mask.astype(np.uint8)
