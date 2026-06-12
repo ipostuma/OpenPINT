@@ -19,7 +19,17 @@ OpenPINT targets Python 3.9 or newer.
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install --upgrade pip
-python3 -m pip install -r requirements.txt
+python3 -m pip install .
+```
+
+To include support for Excel treatment-plan files:
+```bash
+python3 -m pip install ".[excel]"
+```
+
+For an editable development installation:
+```bash
+python3 -m pip install -e ".[excel]"
 ```
 
 ### Using Conda
@@ -27,9 +37,10 @@ python3 -m pip install -r requirements.txt
 conda create -n openpint python=3.9
 conda activate openpint
 conda install -c conda-forge --file requirements.txt
+python3 -m pip install --no-deps .
 ```
 
-> **Excel support**: Reading treatment plans from XLSX files relies on `openpyxl`, which is already listed in `requirements.txt` as an optional dependency.
+> **Excel support**: Reading treatment plans from XLSX files relies on the optional `openpyxl` dependency, installed by the `excel` extra. It remains listed in `requirements.txt` for the Conda workflow.
 
 ## Usage
 The toolkit can be used from the command line or as a Python library. All CLI scripts live in `bin/` and expect the repository root on `PYTHONPATH` (handled internally by the scripts).
@@ -43,26 +54,11 @@ The toolkit can be used from the command line or as a Python library. All CLI sc
 - `nib_mask_subtract.py`: Performs voxel-wise mask subtraction (`mask1 \\ mask2`) to generate a shell-like mask and saves it as `<mask1>-<mask2>_shell.nii.gz`.
 - `nib_organ_at_risk.py`: Builds a limiting-organ mask by excluding air below a CT threshold and excluding voxels from masks listed in a CSV (`mask_path`, `foreground_value`).
 
-### Add the module to Python path
+### Import the package
 The primary Python import namespace is `OpenPINT`. The former
 `BNCTDosimetry` namespace remains available temporarily as a deprecated
-compatibility wrapper. To import OpenPINT from outside the repository, add the
-repository root to `PYTHONPATH`:
-
-Linux / macOS (bash/zsh):
-```bash
-export PYTHONPATH=\"/path/to/openpint:$PYTHONPATH\"
-```
-
-Windows (PowerShell):
-```powershell
-$env:PYTHONPATH=\"C:\\path\\to\\openpint;$env:PYTHONPATH\"
-```
-
-Windows (CMD):
-```bat
-set PYTHONPATH=C:\\path\\to\\openpint;%PYTHONPATH%
-```
+compatibility wrapper. After installation, `OpenPINT` can be imported from any
+working directory without setting `PYTHONPATH`.
 
 ### Converting MCNP tallies
 ```bash

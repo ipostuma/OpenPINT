@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file. The format 
 - Comprehensive README with installation, usage examples, and roadmap.
 - `CONTRIBUTING.md`, `CHANGELOG.md`, and `CODE_OF_CONDUCT.md` templates.
 - Dependency manifest (`requirements.txt`) and third-party notice summary.
+- Python package configuration in `pyproject.toml` for standard and editable
+  pip installations.
 - SPDX/EUPL headers across all Python modules and CLI scripts.
 
 ### Changed

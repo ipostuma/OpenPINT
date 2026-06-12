@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "OpenPINT"
+version = "0.1.0"
+description = "Open-source platform for isoeffective nuclear treatment planning"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "EUPL-1.2" }
+authors = [
+  { name = "Istituto Nazionale di Fisica Nucleare" },
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Education",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: European Union Public Licence 1.2 (EUPL 1.2)",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Medical Science Apps.",
+]
+dependencies = [
+  "matplotlib",
+  "nibabel",
+  "numpy",
+  "pandas",
+  "scikit-image",
+]
+
+[project.optional-dependencies]
+excel = ["openpyxl"]
+
+[project.urls]
+Homepage = "https://github.com/ipostuma/OpenPINT"
+Repository = "https://github.com/ipostuma/OpenPINT"
+Issues = "https://github.com/ipostuma/OpenPINT/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["OpenPINT*", "BNCTDosimetry*"]
+namespaces = true

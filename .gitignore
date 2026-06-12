@@ -185,6 +185,7 @@ outputs/
 gen_pub_sim*
 *.out
 pub_sim*
+examples.tgz
 examples/patient_rotation/generated_case
 
 # 3d image files
