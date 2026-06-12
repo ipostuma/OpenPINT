@@ -17,7 +17,7 @@ Typical usage
 -------------
 In a Jupyter notebook, a user can define a plan as:
 
-    from BNCTDosimetry.data_model import (
+    from OpenPINT.data_model import (
         PlanConfig, StructureConfig, OARConstraint,
         BNCTDoseConfig, HadronDoseConfig,
     )

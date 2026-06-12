@@ -3,8 +3,8 @@ import unittest
 import nibabel as nib
 import numpy as np
 
-from BNCTDosimetry.mcgenerator.mcnp import format_mcnp_tr_card
-from BNCTDosimetry.mcgenerator.patient_positioning import (
+from OpenPINT.mcgenerator.mcnp import format_mcnp_tr_card
+from OpenPINT.mcgenerator.patient_positioning import (
     MCNPLocalFrame,
     compute_closest_skin_point_ras,
     compute_patient_entry_mcnp_transform,
@@ -12,7 +12,7 @@ from BNCTDosimetry.mcgenerator.patient_positioning import (
     compute_tumor_centroid_ras,
     first_air_voxel_along_ray,
 )
-from BNCTDosimetry.mcgenerator.transforms import (
+from OpenPINT.mcgenerator.transforms import (
     normalize,
     rotation_from_vectors,
 )

@@ -11,5 +11,9 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 - Sanitised repository to remove latent licensing risks and documented next steps for release readiness.
+- Rebranded the project as OpenPINT and renamed the primary Python package from
+  `BNCTDosimetry` to `OpenPINT`.
+- Added a deprecated `BNCTDosimetry` compatibility namespace for downstream
+  code while imports migrate to `OpenPINT`.
 
 Add new release sections above this line as versions are tagged.

@@ -4,11 +4,11 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 import nibabel as nib
 
-from BNCTDosimetry.mcgenerator.geometry import (
+from OpenPINT.mcgenerator.geometry import (
     generate_sphere_mask_at_center,
     generate_patient_skull_skin_sphere_masks,
 )
-from BNCTDosimetry.mcgenerator.nifti import nifti_from_mask
+from OpenPINT.mcgenerator.nifti import nifti_from_mask
 
 
 @dataclass

@@ -3,19 +3,13 @@
 # SPDX-License-Identifier: EUPL-1.2
 
 import sys
-import os
 from pathlib import Path
 import argparse
 import numpy as np
 import pandas as pd
 
 # Allow imports when running this file directly from `bin/`.
-sys.path.append(
-    os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "BNCTDosimetry",
-    )
-)
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 
 def parse_args():
@@ -119,7 +113,7 @@ def main():
     mask_paths, foregrounds = load_and_validate_masks_csv(args.masks_csv)
     validate_geometry(args.ct_path, mask_paths)
 
-    from dose.io.mask import limiting_organ
+    from OpenPINT.dose.io.mask import limiting_organ
 
     args.output_path.mkdir(parents=True, exist_ok=True)
 

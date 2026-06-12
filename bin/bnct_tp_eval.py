@@ -106,7 +106,7 @@ def get_limiting_oar_from_dmax(patient, rbe_weights, dose_max_override=None):
 def main(args):
     # Import here so `--help` works even if optional runtime dependencies
     # (e.g. imaging/scientific packages) are not installed in the environment.
-    from BNCTDosimetry.treatment import BNCT
+    from OpenPINT.treatment import BNCT
 
     plan_path = args.plan_path.expanduser()
     if not plan_path.is_file():

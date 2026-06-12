@@ -1,6 +1,6 @@
 # MC Input Generator Example
 
-`generate_bsa_cylindrical_mcnp.py` creates a cylindrical phantom MCNP input from the local `mcnp_input/BSA.in` template without modifying the `BNCTDosimetry` package.
+`generate_bsa_cylindrical_mcnp.py` creates a cylindrical phantom MCNP input from the local `mcnp_input/BSA.in` template without modifying the `OpenPINT` package.
 
 ## Basic usage
 

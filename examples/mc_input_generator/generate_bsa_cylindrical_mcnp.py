@@ -16,7 +16,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 
-from BNCTDosimetry.mcgenerator import (  # noqa: E402
+from OpenPINT.mcgenerator import (  # noqa: E402
     SyntheticPatientGenerator,
     build_lattice,
     build_material_cards,

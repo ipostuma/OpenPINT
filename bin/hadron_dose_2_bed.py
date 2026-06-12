@@ -2,18 +2,12 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-import os
 import sys
 from pathlib import Path
 import argparse
 
 # Allow imports when running this file directly from `bin/`.
-sys.path.append(
-    os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "BNCTDosimetry",
-    )
-)
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 
 def parse_args():
@@ -69,7 +63,7 @@ def main():
 
     # Import after parsing so `--help` works even when scientific dependencies
     # (nibabel/skimage) are not available in the current environment.
-    from dose.hadron import dose2BED
+    from OpenPINT.dose.hadron import dose2BED
 
     # Ensure output directory exists before writing the BED map.
     args.output_path.mkdir(parents=True, exist_ok=True)

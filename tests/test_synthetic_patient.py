@@ -4,12 +4,12 @@ from pathlib import Path
 
 import numpy as np
 
-from BNCTDosimetry.mcgenerator.geometry import (
+from OpenPINT.mcgenerator.geometry import (
     generate_cylindrical_hollow_mask,
     generate_patient_skull_skin_sphere_masks,
 )
-from BNCTDosimetry.mcgenerator.nifti import nifti_from_mask
-from BNCTDosimetry.mcgenerator.synthetic_patient import SyntheticPatientGenerator
+from OpenPINT.mcgenerator.nifti import nifti_from_mask
+from OpenPINT.mcgenerator.synthetic_patient import SyntheticPatientGenerator
 
 
 def load_patient_rotation_example():

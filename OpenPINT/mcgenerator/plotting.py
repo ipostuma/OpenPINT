@@ -4,8 +4,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 
-from BNCTDosimetry.mcgenerator.patient_positioning import PatientEntryTransformResult
-from BNCTDosimetry.mcgenerator.transforms import normalize
+from OpenPINT.mcgenerator.patient_positioning import PatientEntryTransformResult
+from OpenPINT.mcgenerator.transforms import normalize
 
 def ColorLegend(im, values, ax, mask_name):
     colors = [im.cmap(im.norm(value)) for value in values]

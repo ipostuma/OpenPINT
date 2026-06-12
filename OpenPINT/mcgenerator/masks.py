@@ -3,7 +3,7 @@ from typing import Dict, List
 import numpy as np
 import nibabel as nib
 
-from BNCTDosimetry.mcgenerator.nifti import nifti_from_mask
+from OpenPINT.mcgenerator.nifti import nifti_from_mask
 
 
 def build_material_masks(mask_paths: Dict[str, str], mask_name: List[str]) -> Dict[str, np.ndarray]:

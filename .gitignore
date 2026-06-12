@@ -174,8 +174,12 @@ mcnp.in
 # continue
 .continue
 
-# latex
+# latex, posters and presentations
 overleaf/
+Posters/
+node_modules/
+package.json
+outputs/
 
 # specific files
 gen_pub_sim*

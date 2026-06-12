@@ -1,16 +1,18 @@
-# BNCT-Dosimetry
+# OpenPINT
 
-BNCT-Dosimetry is a Python toolkit for analysing Boron Neutron Capture Therapy (BNCT) treatment plans. It streamlines the conversion of Monte Carlo tallies to NIfTI volumes, aggregates irradiation fractions, evaluates radiobiological metrics, and inspects organs-at-risk, enabling reproducible BNCT dosimetry studies.
+**Open-source Platform for Isoeffective Nuclear Treatment Planning**
+
+OpenPINT is a Python platform for analysing Boron Neutron Capture Therapy (BNCT) treatment plans. It streamlines the conversion of Monte Carlo tallies to NIfTI volumes, aggregates irradiation fractions, evaluates radiobiological metrics, and inspects organs-at-risk, enabling reproducible BNCT dosimetry studies.
 
 ## Key Features
 - Convert MCNP and PHITS mesh tallies into BNCT dose component volumes (`bin/sim_result_2_nifti.py`, `bin/sim_PHITS_result_2_nifti.py`).
 - Aggregate and weight multiple BNCT irradiation fractions (`bin/bnct_fractions_sum.py`).
 - Resample hadron therapy dose maps and convert to biologically effective dose (`bin/hadron_dose_2_bed.py`).
-- Build BNCT treatment plans from structured Excel workbooks and compute dose, TCP, NTCP, and DVH metrics (`BNCTDosimetry/treatment.py`).
+- Build BNCT treatment plans from structured Excel workbooks and compute dose, TCP, NTCP, and DVH metrics (`OpenPINT/treatment.py`).
 - Generate limiting-organ masks from CT volumes and exclusion masks (`bin/nib_organ_at_risk.py`).
 
 ## Installation
-BNCT-Dosimetry targets Python 3.9 or newer.
+OpenPINT targets Python 3.9 or newer.
 
 ### Using pip
 ```bash
@@ -22,8 +24,8 @@ python3 -m pip install -r requirements.txt
 
 ### Using Conda
 ```bash
-conda create -n bnct_dos python=3.9
-conda activate bnct_dos
+conda create -n openpint python=3.9
+conda activate openpint
 conda install -c conda-forge --file requirements.txt
 ```
 
@@ -42,21 +44,24 @@ The toolkit can be used from the command line or as a Python library. All CLI sc
 - `nib_organ_at_risk.py`: Builds a limiting-organ mask by excluding air below a CT threshold and excluding voxels from masks listed in a CSV (`mask_path`, `foreground_value`).
 
 ### Add the module to Python path
-If you want to import `BNCTDosimetry` from outside the repository, add the repo root to `PYTHONPATH`:
+The primary Python import namespace is `OpenPINT`. The former
+`BNCTDosimetry` namespace remains available temporarily as a deprecated
+compatibility wrapper. To import OpenPINT from outside the repository, add the
+repository root to `PYTHONPATH`:
 
 Linux / macOS (bash/zsh):
 ```bash
-export PYTHONPATH=\"/path/to/bnct-dosimetry:$PYTHONPATH\"
+export PYTHONPATH=\"/path/to/openpint:$PYTHONPATH\"
 ```
 
 Windows (PowerShell):
 ```powershell
-$env:PYTHONPATH=\"C:\\path\\to\\bnct-dosimetry;$env:PYTHONPATH\"
+$env:PYTHONPATH=\"C:\\path\\to\\openpint;$env:PYTHONPATH\"
 ```
 
 Windows (CMD):
 ```bat
-set PYTHONPATH=C:\\path\\to\\bnct-dosimetry;%PYTHONPATH%
+set PYTHONPATH=C:\\path\\to\\openpint;%PYTHONPATH%
 ```
 
 ### Converting MCNP tallies
@@ -93,7 +98,7 @@ The script resamples the hadron dose to the CT grid and stores an `_BED.nii.gz` 
 
 ### Python API example
 ```python
-from BNCTDosimetry.treatment import BNCT
+from OpenPINT.treatment import BNCT
 
 plan = BNCT("patient_plan.xlsx")
 plan.set_irradiation_time()
@@ -105,7 +110,7 @@ print("TCP values:", tcp)
 
 ### Synthetic patient generation
 ```python
-from BNCTDosimetry import SyntheticPatientGenerator, save_masks
+from OpenPINT import SyntheticPatientGenerator, save_masks
 
 generator = SyntheticPatientGenerator(
     shape=(120, 120, 120),
@@ -124,8 +129,8 @@ save_masks(masks, "./outputs", scale_mm=(1.0, 1.0, 1.0))
 
 ### Input data expectations
 - Dose and mask volumes must be provided as NIfTI files (`*.nii` or `*.nii.gz`).
-- BNCT treatment plans are stored in Excel with worksheets `ct`, `GTV`, `CTV`, `PTV`, `HOM`, and `dose` (see `BNCTDosimetry/treatment.py`).
-- Monte Carlo mesh outputs must follow the formats parsed by `BNCTDosimetry/dose/io/read_mcnp_mesh.py` or `BNCTDosimetry/dose/io/read_phits_mesh.py`.
+- BNCT treatment plans are stored in Excel with worksheets `ct`, `GTV`, `CTV`, `PTV`, `HOM`, and `dose` (see `OpenPINT/treatment.py`).
+- Monte Carlo mesh outputs must follow the formats parsed by `OpenPINT/dose/io/read_mcnp_mesh.py` or `OpenPINT/dose/io/read_phits_mesh.py`.
 
 ## Contributing
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on developing, testing, and submitting changes.
@@ -150,4 +155,4 @@ This project is licensed under the European Union Public Licence v1.2 (EUPL-1.2)
 - Extend documentation with end-to-end examples using sample datasets.
 - Publish an initial tagged release and register a DOI via INFN Open Access Repository.
 
-If you build something with BNCT-Dosimetry or have ideas for improvements, open an issue or start a discussion!
+If you build something with OpenPINT or have ideas for improvements, open an issue or start a discussion!

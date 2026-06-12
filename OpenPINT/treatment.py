@@ -4,7 +4,7 @@
 
 import nibabel as nib
 from skimage.transform import resize
-from BNCTDosimetry.dose.Model_db.models import (
+from OpenPINT.dose.Model_db.models import (
     BED,
     Disoe_ht_single,
     Dw,
@@ -12,15 +12,15 @@ from BNCTDosimetry.dose.Model_db.models import (
     isoE,
     sum_doses,
 )
-from BNCTDosimetry.dose.Model_db.params import isoE as isoE_params
-from BNCTDosimetry.dose.Model_db.params import tcp as tcp_params
-from BNCTDosimetry.dose.Model_db.params import weighted as weighted_params
-from BNCTDosimetry.dose.io.utils import get_dvh
+from OpenPINT.dose.Model_db.params import isoE as isoE_params
+from OpenPINT.dose.Model_db.params import tcp as tcp_params
+from OpenPINT.dose.Model_db.params import weighted as weighted_params
+from OpenPINT.dose.io.utils import get_dvh
 import os
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
-from BNCTDosimetry.data_model import PlanConfig, ROIType
+from OpenPINT.data_model import PlanConfig, ROIType
 
 dose_components = ["B10", "N14", "n", "g"]
 

@@ -1,7 +1,7 @@
 # Code of Conduct
 
 ## Our Pledge
-We as members, contributors, and leaders pledge to make participation in BNCT-Dosimetry a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, experience level, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
+We as members, contributors, and leaders pledge to make participation in OpenPINT a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, experience level, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
 
 ## Our Standards
 Examples of behaviour that contributes to a positive environment include:

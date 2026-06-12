@@ -68,7 +68,7 @@ including `mcnp.in`, NIfTI masks, `CT.nii.gz`, `SIM_mask.nii.gz`, and
 The reusable static 3D helper is:
 
 ```python
-from BNCTDosimetry.mcgenerator import plot_patient_entry_alignment_3d_matplotlib
+from OpenPINT.mcgenerator import plot_patient_entry_alignment_3d_matplotlib
 
 plot_patient_entry_alignment_3d_matplotlib(
     mask_images=mask_images,
@@ -82,7 +82,7 @@ The optional PyVista helper uses the same geometry and can be used where
 VTK/OpenGL rendering is available:
 
 ```python
-from BNCTDosimetry.mcgenerator import plot_patient_entry_alignment_3d_pyvista
+from OpenPINT.mcgenerator import plot_patient_entry_alignment_3d_pyvista
 
 plot_patient_entry_alignment_3d_pyvista(
     mask_images=mask_images,

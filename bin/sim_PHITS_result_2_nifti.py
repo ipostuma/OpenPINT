@@ -2,18 +2,12 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-import os
 import sys
 from pathlib import Path
 import argparse
 
 # Allow imports when running this file directly from `bin/`.
-sys.path.append(
-    os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "BNCTDosimetry",
-    )
-)
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 
 def parse_args():
@@ -81,7 +75,7 @@ def main():
     validate_args(args)
 
     # Import after parsing so `--help` works even without scientific deps.
-    from dose.bnct import get_dose_components_phits
+    from OpenPINT.dose.bnct import get_dose_components_phits
 
     # `ofile` is a prefix; create parent dir if the prefix contains a path.
     args.ofile.parent.mkdir(parents=True, exist_ok=True)

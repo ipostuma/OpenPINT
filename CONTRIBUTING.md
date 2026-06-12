@@ -1,6 +1,6 @@
-# Contributing to BNCT-Dosimetry
+# Contributing to OpenPINT
 
-Thank you for your interest in improving BNCT-Dosimetry! This document explains how to propose changes, report issues, and get a development environment running.
+Thank you for your interest in improving OpenPINT! This document explains how to propose changes, report issues, and get a development environment running.
 
 ## Ways to Contribute
 - **Bug reports**: Use the issue tracker and include steps to reproduce, expected behaviour, and environment details.

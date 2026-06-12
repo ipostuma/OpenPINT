@@ -16,7 +16,7 @@ from skimage.morphology import (
     erosion,
 )
 
-from BNCTDosimetry.mcgenerator.transforms import (
+from OpenPINT.mcgenerator.transforms import (
     normalize,
     rotate_about_center,
     rotation_from_vectors,

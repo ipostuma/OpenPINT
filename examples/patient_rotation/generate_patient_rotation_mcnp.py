@@ -18,7 +18,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 
-from BNCTDosimetry.mcgenerator import (  # noqa: E402
+from OpenPINT.mcgenerator import (  # noqa: E402
     build_lattice,
     build_material_cards,
     build_material_cells,
@@ -41,11 +41,11 @@ from BNCTDosimetry.mcgenerator import (  # noqa: E402
     save_bbox_json,
     write_mcnp_input,
 )
-from BNCTDosimetry.mcgenerator.bbox import (  # noqa: E402
+from OpenPINT.mcgenerator.bbox import (  # noqa: E402
     compute_tight_bbox_from_mask,
     crop_to_bbox,
 )
-from BNCTDosimetry.mcgenerator.io import load_materials  # noqa: E402
+from OpenPINT.mcgenerator.io import load_materials  # noqa: E402
 
 
 MASK_ORDER = ["BONE", "BRAIN", "SKIN", "AIR", "GTV"]

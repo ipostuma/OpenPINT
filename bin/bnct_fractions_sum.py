@@ -2,21 +2,15 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-import os
 import sys
 from pathlib import Path
 
-# Allow importing the local BNCTDosimetry package when running this script directly.
-sys.path.append(
-    os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "BNCTDosimetry",
-    )
-)
+# Allow importing the local OpenPINT package when running this script directly.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import argparse
 import pandas as pd
-from dose.bnct import dose_components, sum_dose_components
+from OpenPINT.dose.bnct import dose_components, sum_dose_components
 
 
 def parse_args():
