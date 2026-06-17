@@ -176,6 +176,7 @@ mcnp.in
 
 # latex, posters and presentations
 overleaf/
+new_overleaf/
 Posters/
 node_modules/
 package.json
