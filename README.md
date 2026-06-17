@@ -14,7 +14,32 @@ OpenPINT is a research-oriented Python framework for Boron Neutron Capture Thera
 ## Installation
 OpenPINT targets Python 3.9 or newer.
 
-### Using pip
+### From PyPI (after publication)
+```bash
+python3 -m pip install OpenPINT
+```
+
+To include support for Excel treatment-plan files:
+```bash
+python3 -m pip install "OpenPINT[excel]"
+```
+
+### From GitHub
+```bash
+python3 -m pip install "git+https://github.com/ipostuma/OpenPINT.git"
+```
+
+To include support for Excel treatment-plan files:
+```bash
+python3 -m pip install "OpenPINT[excel] @ git+https://github.com/ipostuma/OpenPINT.git"
+```
+
+To install a specific branch, tag, or commit, append its Git reference:
+```bash
+python3 -m pip install "git+https://github.com/ipostuma/OpenPINT.git@main"
+```
+
+### From a local clone
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
