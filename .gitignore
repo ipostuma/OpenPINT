@@ -188,6 +188,7 @@ gen_pub_sim*
 pub_sim*
 examples.tgz
 openpint_su*.tgz
+zenodo_upload_parts/
 examples/patient_rotation/generated_case
 
 # 3d image files
