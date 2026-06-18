@@ -1,7 +1,8 @@
 # OpenPINT Examples
 
 This directory contains the example workflows and benchmark data associated with
-the OpenPINT BNCT treatment-planning research manuscript.
+the OpenPINT — Open-source Planning for Isoeffective Nuclear Treatments
+research manuscript.
 
 ## Directory layout
 

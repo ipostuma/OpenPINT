@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "OpenPINT"
 version = "0.1.0"
-description = "Open-source platform for isoeffective nuclear treatment planning"
+description = "Open-source treatment planning system for nuclear therapies with Monte Carlo dose calculations and modular photon-isoeffective dose models"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "EUPL-1.2" }
