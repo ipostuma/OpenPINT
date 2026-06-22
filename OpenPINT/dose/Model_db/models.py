@@ -37,6 +37,11 @@ def Dw(DB, DN, Dn, Dg, B10Tumor, tir, rbe_boro = 3.8, rbe_thn = 3.2, rbe_fastn =
     # Dw = BD * CBE * 10Bconc + DN * RBEn + Dn * RBEn + Dg * RBEg
     return (DB*rbe_boro*B10Tumor + DN*rbe_thn + Dn*rbe_fastn + Dg*rbe_g) * tir
 
+# Isoeffective dose model wuth synergistic effect
+# This function derives from the paper by S.J. Gonzalez and G.S. Cruz ->
+# the implementation is inspired by https://github.com/lucasprovenzano/lucasprovenzano.github.io/blob/master/exptable.js
+# but the line "Dosis_Tcuad = Dosis_Tcuad * tir * tir" was modified from the original implementation "Dosis_Tcuad = Math.pow(Dosis_Tcuad * tir,2);"
+# where the dose is wrongly squares and already squared dose.
 def isoE(DB, 
          DN, 
          Dn, 
@@ -111,7 +116,7 @@ def isoE(DB,
     Dosis_Tcuad = Dosis_Tcuad + (2 * G_11 * np.power(beta_nth * beta_nfast,0.5) * (DN) * (Dn))
     Dosis_Tcuad = Dosis_Tcuad + (2 * G_23 * np.power(beta_nth * beta_r,0.5) * (DN) * (Dg))
     Dosis_Tcuad = Dosis_Tcuad + (2 * G_23 * np.power(beta_nfast * beta_r,0.5) * (Dn) * (Dg))
-    Dosis_Tcuad = np.square(Dosis_Tcuad * tir)
+    Dosis_Tcuad = Dosis_Tcuad * tir * tir
 
     return 0.5 * (alphabeta_r / Gr) * (np.power(1 + (4 * Gr / alpha_r / alphabeta_r) * (Dosis_Tlineal + Dosis_Tcuad),0.5) - 1)
 
