@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib.artist import Artist
 
 from OpenPINT.mcgenerator.patient_positioning import PatientEntryTransformResult
 from OpenPINT.mcgenerator.transforms import normalize
@@ -201,6 +202,49 @@ def _prepare_paraview_mesh(mesh, max_cells=None):
     return mesh.clean()
 
 
+# Shared visual semantics for the positioning figures (not material values).
+_GTV_COLOR = "#c62828"
+_ENTRY_COLOR = "#0072b2"
+_PATH_COLOR = "#00b8cc"
+
+
+def _entry_legend(aligned=False):
+    from matplotlib.lines import Line2D
+
+    return [
+        Line2D([], [], marker="o", linestyle="none", color="black",
+               markeredgecolor="white", markersize=8, label="GTV centroid"),
+        Line2D([], [], marker="D", linestyle="none", color=_ENTRY_COLOR,
+               markeredgecolor="black", markersize=7,
+               label="Skin entry / beam port" if aligned else "Selected skin entry"),
+        Line2D([], [], color=_PATH_COLOR, linewidth=3, label="Skin -> GTV"),
+        mpatches.Patch(facecolor=_GTV_COLOR, alpha=0.35, label="GTV"),
+    ]
+
+
+def _entry_annotations_2d(ax, skin, tumor, dims, aligned=False):
+    """Draw points above the anatomy and label them from clear panel margins."""
+    skin_xy, tumor_xy = skin[list(dims)], tumor[list(dims)]
+    ax.annotate("", xy=tumor_xy, xytext=skin_xy,
+                arrowprops={"arrowstyle": "->", "color": _PATH_COLOR,
+                            "linewidth": 2.6}, zorder=5)
+    ax.scatter(*skin_xy, s=85, marker="D", color=_ENTRY_COLOR,
+               edgecolor="black", linewidth=0.9, zorder=7)
+    ax.scatter(*tumor_xy, s=85, color="black", edgecolor="white",
+               linewidth=1.4, zorder=7)
+    for text, point, location in [
+        ("GTV centroid", tumor_xy, (0.03, 1.08)),
+        ("Skin entry /\nbeam port" if aligned else "Selected skin entry",
+         skin_xy, (0.54, 1.08)),
+    ]:
+        ax.annotate(text, xy=point, xycoords="data", xytext=location,
+                    textcoords="axes fraction", ha="left", va="bottom",
+                    fontsize=9, annotation_clip=False,
+                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 2},
+                    arrowprops={"arrowstyle": "-", "color": "#555555",
+                                "linewidth": 0.8, "shrinkB": 7}, zorder=6)
+
+
 def plot_patient_entry_point_definition(
     surface_mask,
     gtv_mask,
@@ -211,105 +255,47 @@ def plot_patient_entry_point_definition(
     max_gtv_points=1200,
     dpi=220,
 ):
-    """Plot how the skin-entry point and GTV centroid define the beam vector.
-
-    Coordinates are displayed in the centered MCNP local frame in centimetres,
-    matching the coordinate system used by ``compute_patient_entry_mcnp_transform``.
-    """
+    """Show entry geometry in the centred MCNP local frame, in centimetres."""
     surface_mask = np.asarray(surface_mask, dtype=bool)
     gtv_mask = np.asarray(gtv_mask, dtype=bool)
     if surface_mask.shape != positioning.frame.shape:
         raise ValueError("surface_mask shape must match the positioning frame")
     if gtv_mask.shape != positioning.frame.shape:
         raise ValueError("gtv_mask shape must match the positioning frame")
-
     surface_points = _sample_rows(
-        _indices_to_local_cm(positioning.frame, np.argwhere(surface_mask)),
-        max_surface_points,
-    )
+        _indices_to_local_cm(positioning.frame, np.argwhere(surface_mask)), max_surface_points)
     gtv_points = _sample_rows(
-        _indices_to_local_cm(positioning.frame, np.argwhere(gtv_mask)),
-        max_gtv_points,
-    )
-
-    skin = positioning.skin_entry_local_cm
-    tumor = positioning.tumor_local_cm
+        _indices_to_local_cm(positioning.frame, np.argwhere(gtv_mask)), max_gtv_points)
+    skin, tumor = positioning.skin_entry_local_cm, positioning.tumor_local_cm
     direction = normalize(tumor - skin)
     depth_cm = np.linalg.norm(tumor - skin)
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 6.0), constrained_layout=True)
-    fig.suptitle("Beam-entry point definition", fontsize=16, fontweight="bold")
-
-    panels = [
+    fig, axes = plt.subplots(1, 2, figsize=(8.8, 5.8))
+    fig.subplots_adjust(left=0.08, right=0.95, bottom=0.23, top=0.70, wspace=0.28)
+    fig.suptitle("Beam-entry point definition", fontsize=16, fontweight="bold", y=0.98)
+    for ax, dims, title, xlabel, ylabel in [
         (axes[0], (0, 1), "Transverse local view", "x [cm]", "y [cm]"),
         (axes[1], (1, 2), "Depth view", "y [cm]", "z [cm]"),
-    ]
-    for ax, dims, title, xlabel, ylabel in panels:
-        ax.scatter(
-            surface_points[:, dims[0]],
-            surface_points[:, dims[1]],
-            s=5,
-            color="#6bb7d6",
-            alpha=0.35,
-            linewidths=0,
-            label="candidate patient surface",
-        )
+    ]:
+        ax.scatter(surface_points[:, dims[0]], surface_points[:, dims[1]],
+                   s=5, color="#6bb7d6", alpha=0.35, linewidths=0)
         if len(gtv_points):
-            ax.scatter(
-                gtv_points[:, dims[0]],
-                gtv_points[:, dims[1]],
-                s=9,
-                color="#c62828",
-                alpha=0.28,
-                linewidths=0,
-                label="GTV voxels",
-            )
-        ax.scatter(
-            skin[dims[0]],
-            skin[dims[1]],
-            s=95,
-            color="#00a1d6",
-            edgecolor="black",
-            linewidth=0.8,
-            zorder=5,
-            label="selected skin entry",
-        )
-        ax.scatter(
-            tumor[dims[0]],
-            tumor[dims[1]],
-            s=95,
-            color="#c62828",
-            edgecolor="white",
-            linewidth=0.9,
-            zorder=5,
-            label="GTV centroid",
-        )
-        ax.annotate(
-            "",
-            xy=(tumor[dims[0]], tumor[dims[1]]),
-            xytext=(skin[dims[0]], skin[dims[1]]),
-            arrowprops={"arrowstyle": "->", "color": "#f2a900", "linewidth": 2.2},
-            zorder=6,
-        )
-        ax.set_title(title)
+            ax.scatter(gtv_points[:, dims[0]], gtv_points[:, dims[1]],
+                       s=9, color=_GTV_COLOR, alpha=0.28, linewidths=0)
+        _entry_annotations_2d(ax, skin, tumor, dims)
+        ax.set_title(title, y=1.24, fontsize=12)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         ax.set_aspect("equal", adjustable="box")
         ax.grid(color="#d0d0d0", linewidth=0.5, alpha=0.6)
-
-    axes[1].text(
-        0.02,
-        0.98,
-        f"skin -> GTV unit vector: {_format_vector(direction)}\n"
-        f"skin-to-GTV depth: {depth_cm:.2f} cm",
-        transform=axes[1].transAxes,
-        va="top",
-        ha="left",
-        fontsize=9,
-        bbox={"facecolor": "white", "edgecolor": "#d6d6d6", "alpha": 0.92},
-    )
-    axes[0].legend(loc="upper right", fontsize=8, framealpha=0.92)
-
+    handles = _entry_legend()[2:] + [mpatches.Patch(facecolor="#6bb7d6", alpha=0.35,
+                                               label="Candidate patient surface")]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.09),
+               ncol=3, fontsize=10, frameon=False)
+    fig.text(0.5, 0.045,
+             f"Skin -> GTV unit vector: {_format_vector(direction)}    |    "
+             f"Skin-to-GTV depth: {depth_cm:.2f} cm",
+             ha="center", fontsize=10)
     _save_figure(fig, output_png=output_png, output_pdf=output_pdf, dpi=dpi)
     return fig, axes
 
@@ -331,86 +317,43 @@ def plot_patient_entry_alignment_at_beam_port(
         raise ValueError("surface_mask shape must match the positioning frame")
     if gtv_mask.shape != positioning.frame.shape:
         raise ValueError("gtv_mask shape must match the positioning frame")
-
     surface_before = _sample_rows(
-        _indices_to_local_cm(positioning.frame, np.argwhere(surface_mask)),
-        max_surface_points,
-    )
+        _indices_to_local_cm(positioning.frame, np.argwhere(surface_mask)), max_surface_points)
     gtv_before = _sample_rows(
-        _indices_to_local_cm(positioning.frame, np.argwhere(gtv_mask)),
-        max_gtv_points,
-    )
+        _indices_to_local_cm(positioning.frame, np.argwhere(gtv_mask)), max_gtv_points)
     surface_after = surface_before @ positioning.rotation.T + positioning.translation_cm
     gtv_after = gtv_before @ positioning.rotation.T + positioning.translation_cm
-
-    skin_before = positioning.skin_entry_local_cm
-    tumor_before = positioning.tumor_local_cm
-    skin_after = positioning.skin_entry_mcnp_cm
-    tumor_after = positioning.tumor_mcnp_cm
+    skin_after, tumor_after = positioning.skin_entry_mcnp_cm, positioning.tumor_mcnp_cm
     beam_axis = positioning.beam_axis
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 6.0), constrained_layout=True)
-    fig.suptitle("Patient alignment at beam port", fontsize=16, fontweight="bold")
-
-    ax = axes[0]
-    ax.scatter(surface_before[:, 1], surface_before[:, 2], s=5, color="#8aa0ac", alpha=0.35, linewidths=0)
-    ax.scatter(gtv_before[:, 1], gtv_before[:, 2], s=9, color="#c62828", alpha=0.28, linewidths=0)
-    ax.scatter(skin_before[1], skin_before[2], s=95, color="#00a1d6", edgecolor="black", linewidth=0.8, zorder=5)
-    ax.scatter(tumor_before[1], tumor_before[2], s=95, color="#c62828", edgecolor="white", linewidth=0.9, zorder=5)
-    ax.annotate(
-        "",
-        xy=(tumor_before[1], tumor_before[2]),
-        xytext=(skin_before[1], skin_before[2]),
-        arrowprops={"arrowstyle": "->", "color": "#f2a900", "linewidth": 2.2},
-        zorder=6,
-    )
-    ax.set_title("Before transform, local patient frame")
-    ax.set_xlabel("y [cm]")
-    ax.set_ylabel("z [cm]")
-
-    ax = axes[1]
-    ax.scatter(surface_after[:, 1], surface_after[:, 2], s=5, color="#8aa0ac", alpha=0.35, linewidths=0)
-    ax.scatter(gtv_after[:, 1], gtv_after[:, 2], s=9, color="#c62828", alpha=0.28, linewidths=0)
-    ax.scatter(skin_after[1], skin_after[2], s=100, color="#00a1d6", edgecolor="black", linewidth=0.8, zorder=5, label="skin at beam port")
-    ax.scatter(tumor_after[1], tumor_after[2], s=100, color="#c62828", edgecolor="white", linewidth=0.9, zorder=5, label="GTV centroid")
-    upstream = skin_after - 5.0 * beam_axis
-    downstream = tumor_after + 2.0 * beam_axis
-    ax.plot(
-        [upstream[1], downstream[1]],
-        [upstream[2], downstream[2]],
-        color="black",
-        linewidth=1.4,
-        linestyle="--",
-        label="beam axis",
-    )
-    ax.annotate(
-        "",
-        xy=(tumor_after[1], tumor_after[2]),
-        xytext=(skin_after[1], skin_after[2]),
-        arrowprops={"arrowstyle": "->", "color": "#f2a900", "linewidth": 2.2},
-        zorder=6,
-    )
-    ax.set_title("After transform, MCNP beam frame")
-    ax.set_xlabel("y [cm]")
-    ax.set_ylabel("z [cm]")
-    ax.legend(loc="upper right", fontsize=8, framealpha=0.92)
-
-    for ax in axes:
+    fig, axes = plt.subplots(1, 2, figsize=(8.8, 5.8))
+    fig.subplots_adjust(left=0.08, right=0.95, bottom=0.23, top=0.70, wspace=0.28)
+    fig.suptitle("Patient alignment at beam port", fontsize=16, fontweight="bold", y=0.98)
+    for ax, surface, gtv, skin, tumor, aligned in [
+        (axes[0], surface_before, gtv_before, positioning.skin_entry_local_cm,
+         positioning.tumor_local_cm, False),
+        (axes[1], surface_after, gtv_after, skin_after, tumor_after, True),
+    ]:
+        ax.scatter(surface[:, 1], surface[:, 2], s=5, color="#8aa0ac", alpha=0.35, linewidths=0)
+        ax.scatter(gtv[:, 1], gtv[:, 2], s=9, color=_GTV_COLOR, alpha=0.28, linewidths=0)
+        _entry_annotations_2d(ax, skin, tumor, (1, 2), aligned=aligned)
+        ax.set_title("After transform\nMCNP beam frame" if aligned else
+                     "Before transform\nLocal patient frame", y=1.24, fontsize=11)
+        ax.set_xlabel("y [cm]")
+        ax.set_ylabel("z [cm]")
         ax.set_aspect("equal", adjustable="box")
         ax.grid(color="#d0d0d0", linewidth=0.5, alpha=0.6)
-
-    axes[1].text(
-        0.02,
-        0.98,
-        f"beam port: {_format_vector(skin_after, precision=2)} cm\n"
-        f"aligned direction: {_format_vector(normalize(tumor_after - skin_after))}",
-        transform=axes[1].transAxes,
-        va="top",
-        ha="left",
-        fontsize=9,
-        bbox={"facecolor": "white", "edgecolor": "#d6d6d6", "alpha": 0.92},
-    )
-
+    upstream, downstream = skin_after - 5.0 * beam_axis, tumor_after + 2.0 * beam_axis
+    axes[1].plot([upstream[1], downstream[1]], [upstream[2], downstream[2]],
+                 color="black", linewidth=1.4, linestyle="--", zorder=3)
+    from matplotlib.lines import Line2D
+    handles = _entry_legend()[2:] + [Line2D([], [], color="black", linestyle="--", label="Beam axis")]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.09),
+               ncol=3, fontsize=10, frameon=False)
+    fig.text(0.5, 0.045,
+             f"Beam port: {_format_vector(skin_after, precision=2)} cm    |    "
+             f"Aligned direction: {_format_vector(normalize(tumor_after - skin_after))}",
+             ha="center", fontsize=10)
     _save_figure(fig, output_png=output_png, output_pdf=output_pdf, dpi=dpi)
     return fig, axes
 
@@ -435,6 +378,88 @@ def _nifti_mask_to_mcnp_surface(
     if smooth_iterations > 0:
         mesh = mesh.smooth(n_iter=smooth_iterations, relaxation_factor=0.08)
     return {"mesh": mesh, "label": label, "color": color, "opacity": opacity}
+
+
+def _add_pyvista_entry_overlay(plotter, skin, tumor):
+    """Project true world coordinates into a foreground VTK annotation layer.
+
+    Update on each render so camera rotation and window resizing keep the
+    segment and point markers attached to the same physical coordinates.
+    Screen annotations supplement, rather than replace, the exportable meshes.
+    """
+    from matplotlib.colors import to_rgb
+    from vtkmodules.vtkCommonCore import vtkPoints
+    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
+    from vtkmodules.vtkRenderingCore import vtkActor2D, vtkPolyDataMapper2D
+
+    renderer = plotter.renderer
+
+    def add_shape(color, width=1, polygon=False):
+        points = vtkPoints()
+        cells = vtkCellArray()
+        data = vtkPolyData()
+        data.SetPoints(points)
+        if polygon:
+            data.SetPolys(cells)
+        else:
+            data.SetLines(cells)
+        mapper = vtkPolyDataMapper2D()
+        mapper.SetInputData(data)
+        actor = vtkActor2D()
+        actor.SetMapper(mapper)
+        actor.GetProperty().SetColor(*to_rgb(color))
+        actor.GetProperty().SetLineWidth(width)
+        actor.GetProperty().SetDisplayLocationToForeground()
+        renderer.AddActor2D(actor)
+        item = (points, cells, data)
+        return item
+
+    def set_shape(item, coordinates):
+        points, cells, data = item
+        points.Reset()
+        cells.Reset()
+        cells.InsertNextCell(len(coordinates))
+        for i, (x, y) in enumerate(coordinates):
+            points.InsertNextPoint(float(x), float(y), 0)
+            cells.InsertCellPoint(i)
+        points.Modified()
+        cells.Modified()
+        data.Modified()
+
+    halo, segment = add_shape("white", 7), add_shape(_PATH_COLOR, 4)
+    leaders = [add_shape("#555555", 1.5) for _ in range(2)]
+    markers = [(add_shape("black", polygon=True), add_shape(_ENTRY_COLOR, polygon=True)),
+               (add_shape("white", polygon=True), add_shape("black", polygon=True))]
+    for label, height in (("Skin entry / beam port", 0.24), ("GTV centroid", 0.40)):
+        text = plotter.add_text(label, position=(0.73, height), viewport=True,
+                                font_size=12, color="black", render=False)
+        text.GetTextProperty().SetBackgroundColor(1, 1, 1)
+        text.GetTextProperty().SetBackgroundOpacity(0.95)
+
+    def update(caller=None, event=None):
+        width, height = plotter.render_window.GetSize()
+        projected = []
+        for point in (skin, tumor):
+            renderer.SetWorldPoint(*point, 1)
+            renderer.WorldToDisplay()
+            projected.append(np.array(renderer.GetDisplayPoint()[:2]))
+        set_shape(halo, projected)
+        set_shape(segment, projected)
+        for i, point in enumerate(projected):
+            anchor = np.array([0.73 * width, (0.24 if i == 0 else 0.40) * height])
+            vector = anchor - point
+            distance = np.linalg.norm(vector)
+            start = point + vector / max(distance, 1) * min(11, distance)
+            set_shape(leaders[i], [start, anchor + [-6, 8]])
+            angles = np.linspace(0, 2 * np.pi, 4 if i == 0 else 40, endpoint=False)
+            circle = np.column_stack([np.cos(angles), np.sin(angles)])
+            set_shape(markers[i][0], point + 10 * circle)
+            set_shape(markers[i][1], point + 7 * circle)
+
+    # Keep the callback alive for the lifetime of the plotter.
+    plotter._entry_overlay_update = update
+    renderer.AddObserver("StartEvent", update)
+    update()
 
 
 def plot_patient_entry_alignment_3d_pyvista(
@@ -462,10 +487,10 @@ def plot_patient_entry_alignment_3d_pyvista(
 
     if structure_specs is None:
         structure_specs = [
-            ("BRAIN", "brain", "mediumseagreen", 0.32, 10),
-            ("BONE", "bone", "wheat", 0.45, 8),
-            ("SKIN", "skin material", "sandybrown", 0.35, 8),
-            ("GTV", "GTV", "crimson", 0.96, 5),
+            ("BRAIN", "brain", "mediumseagreen", 0.10, 10),
+            ("BONE", "bone", "wheat", 0.12, 8),
+            ("SKIN", "skin material", "sandybrown", 0.08, 8),
+            ("GTV", "GTV", _GTV_COLOR, 0.50, 5),
         ]
 
     surfaces = []
@@ -511,6 +536,7 @@ def plot_patient_entry_alignment_3d_pyvista(
         off_screen=off_screen,
     )
     plotter.set_background("white")
+    plotter.enable_depth_peeling(number_of_peels=20, occlusion_ratio=0.0)
 
     for surface in surfaces:
         plotter.add_mesh(
@@ -518,6 +544,7 @@ def plot_patient_entry_alignment_3d_pyvista(
             color=surface["color"],
             opacity=surface["opacity"],
             smooth_shading=True,
+            lighting=surface["label"] != "GTV",
             label=surface["label"],
         )
 
@@ -529,8 +556,8 @@ def plot_patient_entry_alignment_3d_pyvista(
 
     plotter.add_mesh(
         pv.Sphere(radius=marker_radius, center=skin_point),
-        color="deepskyblue",
-        label="skin entry / beam port",
+        color=_ENTRY_COLOR,
+        label="Skin entry / beam port",
     )
     plotter.add_mesh(
         pv.Sphere(radius=0.85 * marker_radius, center=tumor_point),
@@ -551,32 +578,54 @@ def plot_patient_entry_alignment_3d_pyvista(
         label="upstream beam outside patient",
     )
 
-    beam_path_start = beam_start - beam_axis * 30.0
-    beam_path_end = tumor_point + beam_axis * 30.0
+    beam_path_start = beam_start
+    beam_path_end = tumor_point + beam_axis * max(8.0, 4.0 * depth_cm)
     plotter.add_mesh(
         pv.Line(beam_path_start, beam_path_end).tube(radius=0.025),
         color="black",
         label="beam axis through patient",
     )
 
-    plotter.add_point_labels(
-        np.vstack([beam_start, beam_end, skin_point, tumor_point]),
-        ["upstream beam", "beam enters skin", "skin entry / beam port", "GTV centroid"],
-        point_size=0,
-        font_size=12,
-        text_color="black",
-        shape_opacity=0.65,
+    plotter.add_mesh(
+        pv.Line(skin_point, tumor_point).tube(radius=0.06),
+        color=_PATH_COLOR, label="Skin -> GTV",
     )
-    plotter.add_legend(face="rectangle", bcolor="white", border=True)
+    legend_colors = {"patient body": "#4b7388", "brain": "#2e8b57",
+                     "bone": "#816128", "skin material": "#875424"}
+    legend_entries = [[surface["label"], legend_colors.get(surface["label"], surface["color"])]
+                      for surface in surfaces]
+    legend_entries.extend([["GTV centroid", "black", pv.Circle(resolution=40)],
+                           ["Skin entry / beam port", _ENTRY_COLOR, pv.Polygon(n_sides=4)],
+                           ["Skin -> GTV", _PATH_COLOR],
+                           ["Incoming beam", "royalblue"], ["Beam axis", "black"]])
+    plotter.add_legend(legend_entries, face="rectangle", bcolor="white", border=False,
+                       loc="upper right", size=(0.25, 0.29))
+    title = plotter.add_text("Aligned patient at BNCT beam port", position=(0.5, 0.95),
+                             viewport=True, font_size=16, color="black")
+    title.GetTextProperty().SetJustificationToCentered()
+    note = plotter.add_text("Foreground markers and cyan segment show true projected coordinates.",
+                            position=(0.5, 0.025), viewport=True, font_size=10, color="#444444")
+    note.GetTextProperty().SetJustificationToCentered()
     plotter.show_axes()
     plotter.enable_parallel_projection()
 
-    view_center = 0.5 * (skin_point + tumor_point)
-    plotter.camera.position = tuple(view_center + np.array([20.0, 14.0, 34.0]))
-    plotter.camera.focal_point = tuple(view_center + np.array([0.0, -1.0, 0.0]))
+    bounds = np.array([surface["mesh"].bounds for surface in surfaces])
+    if len(bounds):
+        lower = bounds[:, [0, 2, 4]].min(axis=0)
+        upper = bounds[:, [1, 3, 5]].max(axis=0)
+        view_center = (lower + upper) / 2
+        view_scale = 0.8 * np.max(upper - lower)
+    else:
+        view_center = 0.5 * (skin_point + tumor_point)
+        view_scale = max(12.0, 3.0 * depth_cm)
+    plotter.camera.position = tuple(view_center + np.array([30.0, -42.0, 24.0]))
+    plotter.camera.focal_point = tuple(view_center)
     plotter.camera.up = (0.0, 1.0, 0.0)
-    plotter.camera.parallel_scale = 11.0
+    plotter.camera.parallel_scale = view_scale
+    plotter.camera.SetWindowCenter(0.30, 0.0)
     plotter.camera.clipping_range = (0.1, 1000.0)
+
+    _add_pyvista_entry_overlay(plotter, skin_point, tumor_point)
 
     if output_gltf is not None:
         output_gltf = Path(output_gltf)
@@ -727,12 +776,50 @@ def export_patient_entry_alignment_paraview(
     return blocks
 
 
+class _ProjectedEntryOverlay(Artist):
+    """Camera-aware foreground annotations; never move the physical 3D points."""
+
+    def __init__(self, skin, tumor):
+        super().__init__()
+        self.points = np.asarray([skin, tumor], dtype=float)
+        self.set_zorder(1000)
+
+    def draw(self, renderer):
+        from matplotlib.lines import Line2D
+        from matplotlib.text import Annotation
+        from mpl_toolkits.mplot3d import proj3d
+
+        ax = self.axes
+        x, y, _ = proj3d.proj_transform(*self.points.T, ax.get_proj())
+        artists = [Line2D(x, y, color="white", linewidth=5, transform=ax.transData),
+                   Line2D(x, y, color=_PATH_COLOR, linewidth=3, transform=ax.transData)]
+        for i, label, location, marker, color, edge in [
+            (0, "Skin entry / beam port", (1.04, 0.22), "D", _ENTRY_COLOR, "black"),
+            (1, "GTV centroid", (1.04, 0.40), "o", "black", "white"),
+        ]:
+            artists.append(Annotation(
+                label, xy=(x[i], y[i]), xycoords="data", xytext=location,
+                textcoords="axes fraction", ha="left", va="center", fontsize=10,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 3},
+                arrowprops={"arrowstyle": "-", "color": "#555555", "linewidth": 0.9,
+                            "shrinkB": 7}, annotation_clip=False))
+            artists.append(Line2D([x[i]], [y[i]], marker=marker, markersize=9,
+                                  markerfacecolor=color, markeredgecolor=edge,
+                                  markeredgewidth=1.5, linestyle="none", transform=ax.transData))
+        for artist in artists:
+            artist.set_figure(self.figure)
+            artist.axes = ax
+            artist.set_clip_on(False)
+            artist.draw(renderer)
+        self.stale = False
+
+
 def plot_patient_entry_alignment_3d_matplotlib(
     mask_images,
     positioning: PatientEntryTransformResult,
     output_png=None,
     output_pdf=None,
-    include_patient_body=True,
+    include_patient_body=False,
     body_mask_img=None,
     ct_img=None,
     patient_threshold_hu=-500.0,
@@ -745,16 +832,17 @@ def plot_patient_entry_alignment_3d_matplotlib(
     This is a non-OpenGL fallback for headless environments where PyVista/VTK
     cannot create a render context. It still uses marching cubes from
     ``scikit-image`` to draw transformed patient/structure surfaces.
+    By default, only skin and GTV surfaces are shown to keep the entry geometry
+    clear. Additional surfaces can be requested with ``structure_specs`` and
+    ``include_patient_body``.
     """
     from matplotlib.lines import Line2D
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
     if structure_specs is None:
         structure_specs = [
-            ("BRAIN", "brain", "#2e8b57", 0.22),
-            ("BONE", "bone", "#d8c08f", 0.30),
-            ("SKIN", "skin material", "#c58b48", 0.26),
-            ("GTV", "GTV", "#c62828", 0.86),
+            ("SKIN", "skin", "#c58b48", 0.42),
+            ("GTV", "GTV", _GTV_COLOR, 0.35),
         ]
 
     surface_specs = []
@@ -776,8 +864,8 @@ def plot_patient_entry_alignment_3d_matplotlib(
         if name in mask_images:
             surface_specs.append((mask_images[name], label, color, opacity))
 
-    fig = plt.figure(figsize=(10.5, 8.5), constrained_layout=True)
-    ax = fig.add_subplot(111, projection="3d")
+    fig = plt.figure(figsize=(12.0, 8.5))
+    ax = fig.add_axes([0.03, 0.13, 0.70, 0.78], projection="3d")
     ax.set_title("Aligned patient at BNCT beam port", fontsize=15, fontweight="bold")
 
     all_points = []
@@ -809,12 +897,9 @@ def plot_patient_entry_alignment_3d_matplotlib(
     beam_axis = positioning.beam_axis
     depth_cm = np.linalg.norm(tumor_point - skin_point)
 
-    ax.scatter(*skin_point, s=130, color="#00a1d6", edgecolor="black", depthshade=True, label="skin entry / beam port")
-    ax.scatter(*tumor_point, s=115, color="black", edgecolor="white", depthshade=True, label="GTV centroid")
-
     beam_start = skin_point - beam_axis * max(9.0, 4.0 * depth_cm)
-    beam_path_start = beam_start - beam_axis * 30.0
-    beam_path_end = tumor_point + beam_axis * 30.0
+    beam_path_start = beam_start
+    beam_path_end = tumor_point + beam_axis * max(8.0, 4.0 * depth_cm)
     ax.plot(
         [beam_path_start[0], beam_path_end[0]],
         [beam_path_start[1], beam_path_end[1]],
@@ -838,15 +923,6 @@ def plot_patient_entry_alignment_3d_matplotlib(
         normalize=True,
         label="incoming beam",
     )
-    ax.plot(
-        [skin_point[0], tumor_point[0]],
-        [skin_point[1], tumor_point[1]],
-        [skin_point[2], tumor_point[2]],
-        color="#f2a900",
-        linewidth=3.0,
-        label="skin -> GTV",
-    )
-
     axis_focus_end = tumor_point + beam_axis * max(8.0, 4.0 * depth_cm)
     all_points.extend([np.vstack([beam_start, axis_focus_end, skin_point, tumor_point])])
     _set_equal_3d_axes(ax, np.vstack(all_points))
@@ -854,27 +930,16 @@ def plot_patient_entry_alignment_3d_matplotlib(
     ax.set_ylabel("y [cm]")
     ax.set_zlabel("z [cm]")
     ax.view_init(elev=22, azim=-58)
-    ax.text(
-        skin_point[0],
-        skin_point[1],
-        skin_point[2],
-        " skin entry / beam port",
-        fontsize=8,
-        color="black",
-    )
-    ax.text(
-        tumor_point[0],
-        tumor_point[1],
-        tumor_point[2],
-        " GTV centroid",
-        fontsize=8,
-        color="black",
-    )
-
+    ax.set_box_aspect((1, 1, 1))
+    overlay = _ProjectedEntryOverlay(skin_point, tumor_point)
+    ax.add_artist(overlay)
     handles, labels = ax.get_legend_handles_labels()
-    handles = legend_handles + handles
-    labels = [handle.get_label() for handle in legend_handles] + labels
-    ax.legend(handles, labels, loc="upper left", fontsize=8, framealpha=0.92)
+    fig.legend(handles=legend_handles + _entry_legend(aligned=True)[:3] + handles,
+               loc="upper left", bbox_to_anchor=(0.76, 0.87), fontsize=9,
+               frameon=False)
+    #fig.text(0.5, 0.04,
+    #         "Markers and cyan segment are foreground projections at their true coordinates.",
+    #         ha="center", fontsize=9, color="#444444")
 
     _save_figure(fig, output_png=output_png, output_pdf=output_pdf, dpi=dpi)
     return fig, ax

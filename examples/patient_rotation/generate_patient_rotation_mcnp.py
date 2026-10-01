@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import platform
@@ -153,7 +154,10 @@ def save_nifti_images(images: dict[str, nib.Nifti1Image], out_dir: Path) -> None
 
 def main() -> int:
     script_dir = Path(__file__).resolve().parent
-    output_dir = script_dir / "generated_case"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=script_dir / "generated_case",
+                        help="Output directory for the generated case and figures.")
+    output_dir = parser.parse_args().output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
     spacing_mm = (2.0, 2.0, 2.0)
@@ -246,7 +250,6 @@ def main() -> int:
         platform.system() != "Darwin"
         or os.environ.get("PYVISTA_ENABLE_3D_RENDER") == "1"
     )
-    rendered_pyvista_3d = False
     try:
         plot_patient_entry_alignment_3d_pyvista(
             mask_images=mask_images,
@@ -256,8 +259,6 @@ def main() -> int:
             output_gltf=figures_dir / "aligned_patient_3d_pyvista.gltf",
             off_screen=True,
         )
-        if can_attempt_3d_render:
-            rendered_pyvista_3d = True
     except ImportError as exc:
         print(f"Skipping 3D PyVista scene: {exc}")
     except RuntimeError as exc:
@@ -268,15 +269,15 @@ def main() -> int:
             "Skipping 3D PyVista PNG screenshot on macOS headless run. "
             "Set PYVISTA_ENABLE_3D_RENDER=1 in an environment with OpenGL rendering."
         )
-    if not rendered_pyvista_3d:
-        mpl_3d_fig, _ = plot_patient_entry_alignment_3d_matplotlib(
-            mask_images=mask_images,
-            ct_img=ct_img,
-            positioning=positioning,
-            output_png=figures_dir / "aligned_patient_3d_matplotlib.png",
-            output_pdf=figures_dir / "aligned_patient_3d_matplotlib.pdf",
-        )
-        plt.close(mpl_3d_fig)
+    # Always refresh the static exports, including when PyVista succeeds.
+    mpl_3d_fig, _ = plot_patient_entry_alignment_3d_matplotlib(
+        mask_images=mask_images,
+        ct_img=ct_img,
+        positioning=positioning,
+        output_png=figures_dir / "aligned_patient_3d_matplotlib.png",
+        output_pdf=figures_dir / "aligned_patient_3d_matplotlib.pdf",
+    )
+    plt.close(mpl_3d_fig)
     try:
         export_patient_entry_alignment_paraview(
             mask_images=mask_images,
