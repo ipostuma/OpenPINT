@@ -62,3 +62,24 @@ For the full argument list:
 ```bash
 python examples/mc_input_generator/generate_bsa_cylindrical_mcnp.py --help
 ```
+
+## Output parsing and dosimetric analysis
+
+For MCNP simulations, the BNCT dose components are obtained from four component-specific flux mesh tallies. Each tally scores particle fluence on the requested spatial mesh and is converted into a dose-rate contribution using the corresponding energy-dependent kerma factors through the MCNP tally multiplier formalism.
+
+The OpenPINT output parser reads the resulting mesh-tally blocks and converts them into 3D arrays. Four component channels are handled using a fixed semantic convention:
+
+- `B10`: boron dose contribution from the \(^{10}\mathrm{B}(n,\alpha)^{7}\mathrm{Li}\) reaction, expressed per unit concentration of \(^{10}\mathrm{B}\);
+- `N14`: nitrogen dose contribution from the \(^{14}\mathrm{N}(n,p)^{14}\mathrm{C}\) reaction;
+- `n`: non-capture neutron kerma contribution;
+- `g`: photon kerma contribution.
+
+The boron kerma factors used for the `B10` channel are tabulated for 1 ppm of \(^{10}\mathrm{B}\) in the material and were calculated from ENDF/B-VI cross sections and reaction Q-values following the BNCT dosimetry data reported by Goorley et al. The neutron kerma factors used for the `N14` and `n` channels correspond to ICRU 44 brain material and were derived from ICRU Report 63 kerma data using JENDL-3.2 cross sections and Q-values, following the same reference dataset. The photon kerma factors used for the `g` channel correspond to ICRU 44 brain material and were calculated from the NIST photon mass attenuation and mass energy-absorption coefficient data of Hubbell and Seltzer.
+
+The energy-dependent kerma factors currently used by the MCNP input generator are shown below.
+
+![Energy-dependent kerma factors used for the four BNCT dose components](kerma_factors.png)
+
+*Energy-dependent kerma factors used by the MCNP component-specific mesh tallies for the `B10`, `N14`, `n`, and `g` channels.*
+
+Because the kerma conversion is applied directly within the MCNP tallies, the MCNP output is already component-wise kerma-weighted. The Python output-processing layer preserves the four physical dose components separately before boron-concentration scaling, biological weighting, dose summation, or DVH analysis is performed. This allows different biophysical weighting models and boron distributions to be applied during subsequent treatment-planning analysis.
