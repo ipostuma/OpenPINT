@@ -1,8 +1,10 @@
-# OpenPINT
+# OpenPINT - Open-source treatment Planning for Isoeffective Nuclear Therapies
 
-**OpenPINT — Open-source Planning for Isoeffective Nuclear Treatments**
+OpenPINT is an open-source Python toolkit for treatment planning, computational dosimetry, and radiobiological evaluation in Boron Neutron Capture Therapy (BNCT) and other particle-based therapies.
 
-OpenPINT is an open-source treatment planning system for nuclear therapies that integrates Monte Carlo dose calculations with modular dosimetric and radiobiological models for photon-isoeffective dose evaluation.
+It integrates Monte Carlo particle transport results from MCNP and PHITS with medical imaging data to reconstruct spatial dose distributions, calculate photon-isoeffective dose, evaluate dose-volume histograms (DVHs), and estimate treatment outcomes using TCP and NTCP models.
+
+OpenPINT supports reproducible research in medical physics, BNCT treatment planning, and computational dosimetry.
 
 ## Key Features
 - Convert MCNP and PHITS mesh tallies into BNCT dose component volumes (`bin/sim_result_2_nifti.py`, `bin/sim_PHITS_result_2_nifti.py`).
