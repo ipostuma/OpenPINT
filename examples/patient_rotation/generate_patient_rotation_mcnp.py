@@ -12,6 +12,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import nibabel as nib
 import numpy as np
+from dataclasses import replace
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 
 from OpenPINT.mcgenerator import (  # noqa: E402
+    SyntheticPatientGenerator,
     build_lattice,
     build_material_cards,
     build_material_cells,
@@ -31,9 +33,6 @@ from OpenPINT.mcgenerator import (  # noqa: E402
     export_patient_entry_alignment_paraview,
     extract_patient_surface_mask_from_ct,
     format_mcnp_tr_card,
-    generate_cylinder_mask,
-    generate_cylindrical_hollow_mask,
-    meshgrid,
     nifti_from_mask,
     plot_patient_entry_alignment_at_beam_port,
     plot_patient_entry_alignment_3d_matplotlib,
@@ -50,94 +49,6 @@ from OpenPINT.mcgenerator.io import load_materials  # noqa: E402
 
 
 MASK_ORDER = ["BONE", "BRAIN", "SKIN", "AIR", "GTV"]
-
-
-def generate_cylindrical_patient_with_y_tumour(
-    shape: tuple[int, int, int],
-    spacing_mm: tuple[float, float, float],
-    patient_radius_mm: float,
-    cylinder_height_mm: float,
-    tumour_radius_mm: float,
-    tumour_depth_mm: float,
-    skull_thickness_mm: float,
-    skin_thickness_mm: float,
-) -> tuple[dict[str, np.ndarray], np.ndarray, nib.Nifti1Image]:
-    """Build masks and a simple HU CT for a cylinder along Z with tumour on +Y."""
-    x, y, z = meshgrid(shape, spacing_mm)
-
-    brain_radius_mm = patient_radius_mm - skull_thickness_mm - skin_thickness_mm
-    brain_height_mm = cylinder_height_mm - 2.0 * (skull_thickness_mm + skin_thickness_mm)
-    if brain_radius_mm <= 0:
-        raise ValueError("patient radius must be larger than skull + skin thickness")
-    if brain_height_mm <= 0:
-        raise ValueError("cylinder height must be larger than twice the skull + skin thickness")
-
-    skin_inner_radius_mm = patient_radius_mm - skin_thickness_mm
-    skin = generate_cylindrical_hollow_mask(
-        shape,
-        spacing_mm,
-        skin_thickness_mm,
-        patient_radius_mm,
-        cylinder_height_mm,
-    ).astype(bool)
-    skull = generate_cylindrical_hollow_mask(
-        shape,
-        spacing_mm,
-        skull_thickness_mm,
-        skin_inner_radius_mm,
-        cylinder_height_mm - 2.0 * skin_thickness_mm,
-    ).astype(bool)
-    brain = generate_cylinder_mask(
-        shape,
-        spacing_mm,
-        brain_radius_mm,
-        brain_height_mm,
-    ).astype(bool)
-    patient = generate_cylinder_mask(
-        shape,
-        spacing_mm,
-        patient_radius_mm,
-        cylinder_height_mm,
-    ).astype(bool)
-
-    if not np.array_equal(patient, skin | skull | brain):
-        raise RuntimeError(
-            "Generated skin, skull, and brain masks do not fill the patient volume."
-        )
-
-    tumour_center_mm = np.array(
-        [0.0, patient_radius_mm - tumour_depth_mm, 0.0],
-        dtype=float,
-    )
-    tumour = (
-        (x - tumour_center_mm[0]) ** 2
-        + (y - tumour_center_mm[1]) ** 2
-        + (z - tumour_center_mm[2]) ** 2
-    ) <= tumour_radius_mm**2
-
-    # Give GTV priority in the material mask.
-    brain = brain & (~tumour)
-    skull = skull & (~tumour)
-    skin = skin & (~tumour)
-
-    air = ~patient
-    masks = {
-        "BONE": skull.astype(np.uint8),
-        "BRAIN": brain.astype(np.uint8),
-        "SKIN": skin.astype(np.uint8),
-        "AIR": air.astype(np.uint8),
-        "GTV": tumour.astype(np.uint8),
-    }
-
-    ct = np.full(shape, -1000.0, dtype=np.float32)
-    ct[patient] = 0.0
-    ct[skull] = 700.0
-    ct[tumour] = 40.0
-    reference_img = nifti_from_mask(patient.astype(np.uint8), spacing_mm, edge_aligned=False)
-    ct_img = nib.Nifti1Image(ct, reference_img.affine)
-
-    return masks, tumour_center_mm, ct_img
-
 
 def replace_transform_card(mcnp_path: Path, transform_card: str) -> None:
     text = mcnp_path.read_text(encoding="utf-8")
@@ -160,25 +71,122 @@ def main() -> int:
     output_dir = parser.parse_args().output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    # --------------------------------------------------
+    # Synthetic patient parameters
+    # --------------------------------------------------
+
     spacing_mm = (2.0, 2.0, 2.0)
     shape = (120, 120, 140)
+
     patient_radius_mm = 100.0
     cylinder_height_mm = 240.0
+
     tumour_radius_mm = 10.0
-    tumour_depth_mm = 20.0
+
+    # Available modes:
+    # "surface_distance", "explicit", "random"
+
+    tumour_placement_mode = "explicit"
+    tumour_surface_distance_mm = 10.0
+    explicit_tumour_center_mm = (20.0, 30.0, 40.0)
+    random_seed = 20260605
+
     skull_thickness_mm = 5.0
     skin_thickness_mm = 3.0
 
-    masks, expected_tumour_center_mm, ct_img = generate_cylindrical_patient_with_y_tumour(
+    # --------------------------------------------------
+    # Generate the synthetic patient using OpenPINT
+    # --------------------------------------------------
+
+    generator = SyntheticPatientGenerator(
         shape=shape,
-        spacing_mm=spacing_mm,
+        spacing=spacing_mm,
         patient_radius_mm=patient_radius_mm,
         cylinder_height_mm=cylinder_height_mm,
-        tumour_radius_mm=tumour_radius_mm,
-        tumour_depth_mm=tumour_depth_mm,
+        sphere_radius_mm=tumour_radius_mm,
+        sphere_distance_mm=tumour_surface_distance_mm,
         skull_thickness_mm=skull_thickness_mm,
         skin_thickness_mm=skin_thickness_mm,
     )
+
+    # --------------------------------------------------
+    # Select the GTV placement mode
+    # --------------------------------------------------
+
+    if tumour_placement_mode == "surface_distance":
+        pass
+
+    elif tumour_placement_mode == "explicit":
+        generator = replace(
+            generator,
+            sphere_center_mm=explicit_tumour_center_mm,
+        )
+
+    elif tumour_placement_mode == "random":
+        random_center_mm = (
+            generator.sample_random_tumour_center_mm(
+                seed=random_seed
+            )
+        )
+
+        generator = replace(
+            generator,
+            sphere_center_mm=tuple(random_center_mm),
+        )
+
+    else:
+        raise ValueError(
+            f"Unknown tumour placement mode: "
+            f"{tumour_placement_mode!r}"
+        )
+
+    # --------------------------------------------------
+    # Generate patient masks
+    # --------------------------------------------------
+
+    generated_masks = generator.generate_masks()
+
+    expected_tumour_center_mm = (
+        generator.tumour_center_mm()
+    )
+
+    patient = generated_masks["patient"] > 0
+
+    masks = {
+        "BONE": generated_masks["skull"],
+        "BRAIN": generated_masks["brain"],
+        "SKIN": generated_masks["skin"],
+        "AIR": (~patient).astype(np.uint8),
+        "GTV": generated_masks["tumour"],
+    }
+
+    # --------------------------------------------------
+    # Generate synthetic CT
+    # --------------------------------------------------
+
+    ct = np.full(
+        shape,
+        -1000.0,
+        dtype=np.float32,
+    )
+
+    ct[patient] = 0.0
+    ct[masks["BONE"] > 0] = 700.0
+    ct[masks["GTV"] > 0] = 40.0
+
+    reference_img = nifti_from_mask(
+        patient.astype(np.uint8),
+        spacing_mm,
+        edge_aligned=False,
+    )
+
+    ct_img = nib.Nifti1Image(
+        ct,
+        reference_img.affine,
+    )
+
+    print("Tumour placement mode:", tumour_placement_mode)
+    print("Expected tumour centre (mm):", expected_tumour_center_mm)
 
     mask_images = {
         name: nifti_from_mask(mask, spacing_mm, edge_aligned=False)
@@ -274,6 +282,9 @@ def main() -> int:
         mask_images=mask_images,
         ct_img=ct_img,
         positioning=positioning,
+        include_patient_body=True,
+        body_cutaway=True,
+        structure_specs=[("GTV", "GTV", "#c84c4c", 0.65)],
         output_png=figures_dir / "aligned_patient_3d_matplotlib.png",
         output_pdf=figures_dir / "aligned_patient_3d_matplotlib.pdf",
     )
@@ -353,8 +364,29 @@ def main() -> int:
             "patient_radius_mm": patient_radius_mm,
             "cylinder_height_mm": cylinder_height_mm,
             "tumour_radius_mm": tumour_radius_mm,
-            "tumour_depth_from_skin_to_centroid_mm": tumour_depth_mm,
-            "expected_tumour_center_mm": expected_tumour_center_mm.tolist(),
+            "tumour_placement_mode": tumour_placement_mode,
+            "tumour_surface_distance_mm": (
+                tumour_surface_distance_mm
+                if tumour_placement_mode == "surface_distance"
+                else None
+            ),
+
+            "random_seed": (
+                random_seed
+                if tumour_placement_mode == "random"
+                else None
+            ),
+
+            "expected_tumour_center_mm": (
+                expected_tumour_center_mm.tolist()
+            ),
+
+            "tumour_depth_from_skin_to_centroid_mm": float(
+                np.linalg.norm(
+                    tumour_centroid_ras_mm
+                    - closest_skin_point_ras_mm
+                )
+            ),
         },
         "positioning": {
             "tumour_centroid_ras_mm": tumour_centroid_ras_mm.tolist(),

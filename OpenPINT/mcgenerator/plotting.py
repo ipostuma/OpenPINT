@@ -151,8 +151,25 @@ def _nifti_mask_to_transformed_mesh(mask_img, positioning, max_faces=None):
     verts_mcnp = verts_local @ positioning.rotation.T + positioning.translation_cm
 
     if max_faces is not None and len(faces) > max_faces:
-        step = int(np.ceil(len(faces) / max_faces))
-        faces = faces[::step]
+        # Resample the volume instead of discarding triangles, which leaves
+        # holes throughout the surface. Keep at least two samples per axis.
+        step = 2
+        # A step-sized border keeps both ends of a cropped mask closed.
+        padded = np.pad(data, step, mode="constant", constant_values=0)
+        extra = [(0, (-(size - 1)) % step) for size in padded.shape]
+        padded = np.pad(padded, extra, mode="constant", constant_values=0)
+        verts_ijk_padded, faces, _, _ = marching_cubes(
+            padded, level=0.5, step_size=step
+        )
+        verts_ijk = verts_ijk_padded - step
+        verts_ras = (
+            mask_img.affine
+            @ np.column_stack([verts_ijk, np.ones(verts_ijk.shape[0])]).T
+        ).T[:, :3]
+        homogeneous = np.column_stack([verts_ras, np.ones(verts_ras.shape[0])])
+        ijk = (np.linalg.inv(positioning.frame.affine) @ homogeneous.T).T[:, :3]
+        verts_local = _indices_to_local_cm(positioning.frame, ijk)
+        verts_mcnp = verts_local @ positioning.rotation.T + positioning.translation_cm
 
     return verts_mcnp, faces
 
@@ -794,8 +811,8 @@ class _ProjectedEntryOverlay(Artist):
         artists = [Line2D(x, y, color="white", linewidth=5, transform=ax.transData),
                    Line2D(x, y, color=_PATH_COLOR, linewidth=3, transform=ax.transData)]
         for i, label, location, marker, color, edge in [
-            (0, "Skin entry / beam port", (1.04, 0.22), "D", _ENTRY_COLOR, "black"),
-            (1, "GTV centroid", (1.04, 0.40), "o", "black", "white"),
+            (0, "Skin entry / beam port", (1.02, 0.25), "D", _ENTRY_COLOR, "black"),
+            (1, "GTV centroid", (1.02, 0.38), "o", "black", "white"),
         ]:
             artists.append(Annotation(
                 label, xy=(x[i], y[i]), xycoords="data", xytext=location,
@@ -826,6 +843,9 @@ def plot_patient_entry_alignment_3d_matplotlib(
     structure_specs=None,
     max_faces_per_surface=7000,
     dpi=220,
+    view_elev=18,
+    view_azim=-65,
+    body_cutaway=False,
 ):
     """Render a static 3D beam-alignment image with Matplotlib.
 
@@ -834,7 +854,13 @@ def plot_patient_entry_alignment_3d_matplotlib(
     ``scikit-image`` to draw transformed patient/structure surfaces.
     By default, only skin and GTV surfaces are shown to keep the entry geometry
     clear. Additional surfaces can be requested with ``structure_specs`` and
-    ``include_patient_body``.
+    ``include_patient_body``. When a mesh exceeds ``max_faces_per_surface``,
+    marching cubes uses a coarser sampling step to retain a connected surface;
+    the value is a threshold, not a strict face limit.
+
+    With ``body_cutaway=True``, the patient body surface is split at a
+    camera-facing plane through the GTV centroid. The far side is more opaque
+    and the near side is translucent. This is a display convention.
     """
     from matplotlib.lines import Line2D
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
@@ -858,14 +884,14 @@ def plot_patient_entry_alignment_3d_matplotlib(
                 (ct_img.get_fdata() > patient_threshold_hu).astype(np.uint8),
                 ct_img.affine,
             )
-        surface_specs.append((body_mask_img, "patient body", "#9ecae1", 0.10))
+        surface_specs.append((body_mask_img, "Patient outer surface", "#c89f73", 0.18))
 
     for name, label, color, opacity in structure_specs:
         if name in mask_images:
             surface_specs.append((mask_images[name], label, color, opacity))
 
-    fig = plt.figure(figsize=(12.0, 8.5))
-    ax = fig.add_axes([0.03, 0.13, 0.70, 0.78], projection="3d")
+    fig = plt.figure(figsize=(11.5, 7.5), facecolor="white")
+    ax = fig.add_axes([0.02, 0.09, 0.72, 0.80], projection="3d")
     ax.set_title("Aligned patient at BNCT beam port", fontsize=15, fontweight="bold")
 
     all_points = []
@@ -879,11 +905,35 @@ def plot_patient_entry_alignment_3d_matplotlib(
         if verts is None:
             continue
         polygons = verts[faces]
+        facecolor = color
+        collection_opacity = opacity
+        if body_cutaway and mask_img is body_mask_img:
+            from matplotlib.colors import to_rgba
+
+            elev, azim = np.deg2rad([view_elev, view_azim])
+            toward_camera = np.array([
+                np.cos(elev) * np.cos(azim),
+                np.cos(elev) * np.sin(azim),
+                np.sin(elev),
+            ])
+            centroids = polygons.mean(axis=1)
+            front = (centroids - positioning.tumor_mcnp_cm) @ toward_camera > 0
+            normals = np.cross(polygons[:, 1] - polygons[:, 0],
+                               polygons[:, 2] - polygons[:, 0])
+            normal_length = np.linalg.norm(normals, axis=1)
+            normal_length[normal_length == 0] = 1
+            brightness = 0.80 + 0.20 * np.abs(
+                (normals / normal_length[:, None]) @ toward_camera
+            )
+            facecolor = np.tile(to_rgba(color), (len(polygons), 1))
+            facecolor[:, :3] *= brightness[:, None]
+            facecolor[:, 3] = np.where(front, 0.035, 0.72)
+            collection_opacity = None
         collection = Poly3DCollection(
             polygons,
-            facecolor=color,
+            facecolor=facecolor,
             edgecolor="none",
-            alpha=opacity,
+            alpha=collection_opacity,
             linewidth=0.0,
         )
         ax.add_collection3d(collection)
@@ -897,9 +947,9 @@ def plot_patient_entry_alignment_3d_matplotlib(
     beam_axis = positioning.beam_axis
     depth_cm = np.linalg.norm(tumor_point - skin_point)
 
-    beam_start = skin_point - beam_axis * max(9.0, 4.0 * depth_cm)
+    beam_start = skin_point - beam_axis * max(7.0, 1.5 * depth_cm)
     beam_path_start = beam_start
-    beam_path_end = tumor_point + beam_axis * max(8.0, 4.0 * depth_cm)
+    beam_path_end = tumor_point + beam_axis * max(6.0, 1.5 * depth_cm)
     ax.plot(
         [beam_path_start[0], beam_path_end[0]],
         [beam_path_start[1], beam_path_end[1]],
@@ -916,20 +966,23 @@ def plot_patient_entry_alignment_3d_matplotlib(
         beam_axis[0],
         beam_axis[1],
         beam_axis[2],
-        length=max(8.0, 4.0 * depth_cm),
+        length=max(6.0, 1.5 * depth_cm),
         color="royalblue",
         linewidth=2.6,
         arrow_length_ratio=0.18,
         normalize=True,
         label="incoming beam",
     )
-    axis_focus_end = tumor_point + beam_axis * max(8.0, 4.0 * depth_cm)
+    axis_focus_end = beam_path_end
     all_points.extend([np.vstack([beam_start, axis_focus_end, skin_point, tumor_point])])
     _set_equal_3d_axes(ax, np.vstack(all_points))
-    ax.set_xlabel("x [cm]")
-    ax.set_ylabel("y [cm]")
-    ax.set_zlabel("z [cm]")
-    ax.view_init(elev=22, azim=-58)
+    ax.set_xlabel("x [cm]", labelpad=8)
+    ax.set_ylabel("y [cm]", labelpad=8)
+    ax.set_zlabel("z [cm]", labelpad=8)
+    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+        axis.set_pane_color((0.97, 0.98, 0.99, 1))
+    ax.tick_params(labelsize=8, pad=2)
+    ax.view_init(elev=view_elev, azim=view_azim)
     ax.set_box_aspect((1, 1, 1))
     overlay = _ProjectedEntryOverlay(skin_point, tumor_point)
     ax.add_artist(overlay)
@@ -937,9 +990,5 @@ def plot_patient_entry_alignment_3d_matplotlib(
     fig.legend(handles=legend_handles + _entry_legend(aligned=True)[:3] + handles,
                loc="upper left", bbox_to_anchor=(0.76, 0.87), fontsize=9,
                frameon=False)
-    #fig.text(0.5, 0.04,
-    #         "Markers and cyan segment are foreground projections at their true coordinates.",
-    #         ha="center", fontsize=9, color="#444444")
-
     _save_figure(fig, output_png=output_png, output_pdf=output_pdf, dpi=dpi)
     return fig, ax

@@ -190,6 +190,8 @@ examples.tgz
 openpint_su*.tgz
 zenodo_upload_parts/
 examples/patient_rotation/generated_case
+00_*.md
+*.zip
 
 # 3d image files
 *.stl
