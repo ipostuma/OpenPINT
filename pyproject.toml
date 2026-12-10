@@ -36,6 +36,7 @@ dependencies = [
 
 [project.optional-dependencies]
 excel = ["openpyxl"]
+visualization = ["pyvista>=0.43", "vtk>=9.2"]
 
 [project.urls]
 Homepage = "https://github.com/ipostuma/OpenPINT"

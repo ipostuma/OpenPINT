@@ -1,6 +1,4 @@
 import unittest
-import importlib.util
-from pathlib import Path
 
 import numpy as np
 
@@ -10,22 +8,6 @@ from OpenPINT.mcgenerator.geometry import (
 )
 from OpenPINT.mcgenerator.nifti import nifti_from_mask
 from OpenPINT.mcgenerator.synthetic_patient import SyntheticPatientGenerator
-
-
-def load_patient_rotation_example():
-    module_path = (
-        Path(__file__).resolve().parents[1]
-        / "examples"
-        / "patient_rotation"
-        / "generate_patient_rotation_mcnp.py"
-    )
-    spec = importlib.util.spec_from_file_location(
-        "generate_patient_rotation_mcnp",
-        module_path,
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class TestSyntheticPatient(unittest.TestCase):
@@ -141,7 +123,6 @@ class TestSyntheticPatient(unittest.TestCase):
             gen.generate_masks()
 
     def test_patient_rotation_example_has_closed_skin_and_skull_caps(self):
-        example = load_patient_rotation_example()
         shape = (120, 120, 140)
         spacing = (2.0, 2.0, 2.0)
         patient_radius = 100.0
@@ -149,16 +130,16 @@ class TestSyntheticPatient(unittest.TestCase):
         skull_thickness = 5.0
         skin_thickness = 3.0
 
-        masks, _, _ = example.generate_cylindrical_patient_with_y_tumour(
+        masks = SyntheticPatientGenerator(
             shape=shape,
-            spacing_mm=spacing,
+            spacing=spacing,
             patient_radius_mm=patient_radius,
             cylinder_height_mm=cylinder_height,
-            tumour_radius_mm=10.0,
-            tumour_depth_mm=20.0,
+            sphere_radius_mm=10.0,
+            sphere_distance_mm=20.0,
             skull_thickness_mm=skull_thickness,
             skin_thickness_mm=skin_thickness,
-        )
+        ).generate_masks()
 
         center = tuple((np.array(shape) // 2).tolist())
         z = np.arange(shape[2])
@@ -179,9 +160,9 @@ class TestSyntheticPatient(unittest.TestCase):
             )[-1]
         )
 
-        self.assertEqual(masks["SKIN"][center[0], center[1], top_skin], 1)
-        self.assertEqual(masks["BONE"][center[0], center[1], top_skull], 1)
-        self.assertEqual(masks["BRAIN"][center[0], center[1], top_brain], 1)
+        self.assertEqual(masks["skin"][center[0], center[1], top_skin], 1)
+        self.assertEqual(masks["skull"][center[0], center[1], top_skull], 1)
+        self.assertEqual(masks["brain"][center[0], center[1], top_brain], 1)
 
 
 if __name__ == "__main__":

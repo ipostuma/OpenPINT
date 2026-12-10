@@ -190,6 +190,8 @@ examples.tgz
 openpint_su*.tgz
 zenodo_upload_parts/
 examples/patient_rotation/generated_case
+examples/patient_rotation/generated_case_old
+examples/patient_rotation/visualization_examples
 00_*.md
 *.zip
 

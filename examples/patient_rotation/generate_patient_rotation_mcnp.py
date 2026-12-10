@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import platform
 import sys
 from pathlib import Path
 
@@ -35,8 +33,6 @@ from OpenPINT.mcgenerator import (  # noqa: E402
     format_mcnp_tr_card,
     nifti_from_mask,
     plot_patient_entry_alignment_at_beam_port,
-    plot_patient_entry_alignment_3d_matplotlib,
-    plot_patient_entry_alignment_3d_pyvista,
     plot_patient_entry_point_definition,
     save_bbox_json,
     write_mcnp_input,
@@ -46,6 +42,7 @@ from OpenPINT.mcgenerator.bbox import (  # noqa: E402
     crop_to_bbox,
 )
 from OpenPINT.mcgenerator.io import load_materials  # noqa: E402
+from OpenPINT.mcgenerator.patient_visualization import render_patient_figure_set  # noqa: E402
 
 
 MASK_ORDER = ["BONE", "BRAIN", "SKIN", "AIR", "GTV"]
@@ -68,7 +65,30 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=script_dir / "generated_case",
                         help="Output directory for the generated case and figures.")
-    output_dir = parser.parse_args().output_dir
+    parser.add_argument("--ct-rendering", choices=("surfaces", "volume", "hybrid"),
+                        default=None, help="Override the preset's CT/surface rendering mode.")
+    parser.add_argument("--preset", choices=("anatomical", "treatment", "cutaway"),
+                        default=None, help="Render only this preset (default: all three).")
+    parser.add_argument("--angles", type=float, nargs="*", default=(0., 90., 270.), metavar="DEG",
+                        help="Additional initial alpha rotations (default: 0 90 270; omit values for none).")
+    parser.add_argument("--beam-radius-mm", type=float, default=60.,
+                        help="Nominal circular aperture radius in mm (BSA template: 60).")
+    parser.add_argument("--beam-length-mm", type=float, default=120.,
+                        help="Minimum upstream extent of the displayed beam envelope in mm.")
+    parser.add_argument("--clip-origin-mm", nargs=3, type=float, metavar=("X", "Y", "Z"),
+                        help="Cutaway plane origin in aligned MCNP millimetres (default: tumour).")
+    parser.add_argument("--clip-normal", nargs=3, type=float, metavar=("X", "Y", "Z"),
+                        help="Cutaway plane normal, directed towards the part to remove.")
+    parser.add_argument("--resolution", nargs=2, type=int, default=(1400, 1000), metavar=("WIDTH", "HEIGHT"))
+    parser.add_argument("--transparent-background", action="store_true")
+    parser.add_argument("--no-axes", action="store_true")
+    parser.add_argument("--no-annotations", action="store_true")
+    parser.add_argument("--no-legend", action="store_true")
+    parser.add_argument("--interactive", action="store_true", help="Open a window with view and structure controls.")
+    parser.add_argument("--skip-3d-render", action="store_true",
+                        help="Skip PyVista screenshots and GLTF when no graphics backend is available.")
+    args = parser.parse_args()
+    output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # --------------------------------------------------
@@ -236,6 +256,14 @@ def main() -> int:
         beta_deg=0.0,
         gamma_deg=0.0,
     )
+    comparison_positionings = [
+        (angle, compute_patient_entry_mcnp_transform(
+            ct_img=ct_img, tumor_centroid_ras_mm=tumour_centroid_ras_mm,
+            skin_entry_point_ras_mm=closest_skin_point_ras_mm,
+            beam_port_cm=beam_port_cm, beam_axis=beam_axis,
+            alpha_deg=angle, beta_deg=0.0, gamma_deg=0.0,
+        )) for angle in args.angles
+    ]
 
     figures_dir = output_dir / "beam_alignment"
     point_fig, _ = plot_patient_entry_point_definition(
@@ -254,41 +282,28 @@ def main() -> int:
     )
     plt.close(point_fig)
     plt.close(alignment_fig)
-    can_attempt_3d_render = (
-        platform.system() != "Darwin"
-        or os.environ.get("PYVISTA_ENABLE_3D_RENDER") == "1"
-    )
-    try:
-        plot_patient_entry_alignment_3d_pyvista(
-            mask_images=mask_images,
-            ct_img=ct_img,
-            positioning=positioning,
-            output_png=figures_dir / "aligned_patient_3d.png" if can_attempt_3d_render else None,
-            output_gltf=figures_dir / "aligned_patient_3d_pyvista.gltf",
-            off_screen=True,
-        )
-    except ImportError as exc:
-        print(f"Skipping 3D PyVista scene: {exc}")
-    except RuntimeError as exc:
-        print(f"Skipping 3D PyVista scene: {exc}")
+    if args.skip_3d_render:
+        print("Skipping 3D screenshots and GLTF (--skip-3d-render).")
+    else:
+        try:
+            written = render_patient_figure_set(
+                mask_images=mask_images, ct_img=ct_img, positioning=positioning,
+                output_dir=figures_dir, comparisons=comparison_positionings,
+                presets=(args.preset,) if args.preset else ("treatment", "anatomical", "cutaway"),
+                ct_mode=args.ct_rendering, beam_radius_mm=args.beam_radius_mm,
+                beam_length_mm=args.beam_length_mm, clip_origin_mm=args.clip_origin_mm,
+                clip_normal=args.clip_normal, window_size=tuple(args.resolution),
+                transparent_background=args.transparent_background,
+                show_axes=not args.no_axes, annotations=not args.no_annotations,
+                show_legend=not args.no_legend, interactive=args.interactive,
+            )
+            for name, path in written.items():
+                print(f"3D {name}: {path}")
+        except ImportError as exc:
+            print(f"Skipping 3D PyVista scenes: {exc}. Install with pip install '.[visualization]'.")
+        except RuntimeError as exc:
+            print(f"Skipping 3D PyVista scenes: {exc}")
 
-    if not can_attempt_3d_render:
-        print(
-            "Skipping 3D PyVista PNG screenshot on macOS headless run. "
-            "Set PYVISTA_ENABLE_3D_RENDER=1 in an environment with OpenGL rendering."
-        )
-    # Always refresh the static exports, including when PyVista succeeds.
-    mpl_3d_fig, _ = plot_patient_entry_alignment_3d_matplotlib(
-        mask_images=mask_images,
-        ct_img=ct_img,
-        positioning=positioning,
-        include_patient_body=True,
-        body_cutaway=True,
-        structure_specs=[("GTV", "GTV", "#c84c4c", 0.65)],
-        output_png=figures_dir / "aligned_patient_3d_matplotlib.png",
-        output_pdf=figures_dir / "aligned_patient_3d_matplotlib.pdf",
-    )
-    plt.close(mpl_3d_fig)
     try:
         export_patient_entry_alignment_paraview(
             mask_images=mask_images,
@@ -297,6 +312,8 @@ def main() -> int:
             output_vtm=figures_dir / "aligned_patient_3d_paraview.vtm",
             output_stl_dir=figures_dir / "aligned_patient_3d_stl",
             max_cells_per_block=20000,
+            beam_radius_mm=args.beam_radius_mm,
+            beam_length_mm=args.beam_length_mm,
         )
     except ImportError as exc:
         print(f"Skipping ParaView VTK scene export: {exc}")

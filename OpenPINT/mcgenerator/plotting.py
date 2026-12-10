@@ -375,422 +375,58 @@ def plot_patient_entry_alignment_at_beam_port(
     return fig, axes
 
 
-def _nifti_mask_to_mcnp_surface(
-    mask_img,
-    positioning: PatientEntryTransformResult,
-    label,
-    color,
-    opacity,
-    smooth_iterations,
-):
-    import pyvista as pv
-    verts_mcnp, faces = _nifti_mask_to_transformed_mesh(mask_img, positioning)
-    if verts_mcnp is None:
-        return None
-
-    pv_faces = np.column_stack(
-        [np.full(faces.shape[0], 3), faces]
-    ).astype(np.int64).ravel()
-    mesh = pv.PolyData(verts_mcnp, pv_faces).clean()
-    if smooth_iterations > 0:
-        mesh = mesh.smooth(n_iter=smooth_iterations, relaxation_factor=0.08)
-    return {"mesh": mesh, "label": label, "color": color, "opacity": opacity}
-
-
-def _add_pyvista_entry_overlay(plotter, skin, tumor):
-    """Project true world coordinates into a foreground VTK annotation layer.
-
-    Update on each render so camera rotation and window resizing keep the
-    segment and point markers attached to the same physical coordinates.
-    Screen annotations supplement, rather than replace, the exportable meshes.
-    """
-    from matplotlib.colors import to_rgb
-    from vtkmodules.vtkCommonCore import vtkPoints
-    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
-    from vtkmodules.vtkRenderingCore import vtkActor2D, vtkPolyDataMapper2D
-
-    renderer = plotter.renderer
-
-    def add_shape(color, width=1, polygon=False):
-        points = vtkPoints()
-        cells = vtkCellArray()
-        data = vtkPolyData()
-        data.SetPoints(points)
-        if polygon:
-            data.SetPolys(cells)
-        else:
-            data.SetLines(cells)
-        mapper = vtkPolyDataMapper2D()
-        mapper.SetInputData(data)
-        actor = vtkActor2D()
-        actor.SetMapper(mapper)
-        actor.GetProperty().SetColor(*to_rgb(color))
-        actor.GetProperty().SetLineWidth(width)
-        actor.GetProperty().SetDisplayLocationToForeground()
-        renderer.AddActor2D(actor)
-        item = (points, cells, data)
-        return item
-
-    def set_shape(item, coordinates):
-        points, cells, data = item
-        points.Reset()
-        cells.Reset()
-        cells.InsertNextCell(len(coordinates))
-        for i, (x, y) in enumerate(coordinates):
-            points.InsertNextPoint(float(x), float(y), 0)
-            cells.InsertCellPoint(i)
-        points.Modified()
-        cells.Modified()
-        data.Modified()
-
-    halo, segment = add_shape("white", 7), add_shape(_PATH_COLOR, 4)
-    leaders = [add_shape("#555555", 1.5) for _ in range(2)]
-    markers = [(add_shape("black", polygon=True), add_shape(_ENTRY_COLOR, polygon=True)),
-               (add_shape("white", polygon=True), add_shape("black", polygon=True))]
-    for label, height in (("Skin entry / beam port", 0.24), ("GTV centroid", 0.40)):
-        text = plotter.add_text(label, position=(0.73, height), viewport=True,
-                                font_size=12, color="black", render=False)
-        text.GetTextProperty().SetBackgroundColor(1, 1, 1)
-        text.GetTextProperty().SetBackgroundOpacity(0.95)
-
-    def update(caller=None, event=None):
-        width, height = plotter.render_window.GetSize()
-        projected = []
-        for point in (skin, tumor):
-            renderer.SetWorldPoint(*point, 1)
-            renderer.WorldToDisplay()
-            projected.append(np.array(renderer.GetDisplayPoint()[:2]))
-        set_shape(halo, projected)
-        set_shape(segment, projected)
-        for i, point in enumerate(projected):
-            anchor = np.array([0.73 * width, (0.24 if i == 0 else 0.40) * height])
-            vector = anchor - point
-            distance = np.linalg.norm(vector)
-            start = point + vector / max(distance, 1) * min(11, distance)
-            set_shape(leaders[i], [start, anchor + [-6, 8]])
-            angles = np.linspace(0, 2 * np.pi, 4 if i == 0 else 40, endpoint=False)
-            circle = np.column_stack([np.cos(angles), np.sin(angles)])
-            set_shape(markers[i][0], point + 10 * circle)
-            set_shape(markers[i][1], point + 7 * circle)
-
-    # Keep the callback alive for the lifetime of the plotter.
-    plotter._entry_overlay_update = update
-    renderer.AddObserver("StartEvent", update)
-    update()
+def _nifti_to_mcnp_matrix(image, positioning):
+    """Map image voxel centres to the aligned MCNP frame in centimetres."""
+    frame = positioning.frame
+    voxel_to_frame = np.linalg.solve(frame.affine, np.asarray(image.affine, dtype=float))
+    local = np.eye(4)
+    local[:3, :3] = np.diag(frame.voxel_size_cm)
+    local[:3, 3] = (0.5 - np.asarray(frame.shape) / 2.0) * frame.voxel_size_cm
+    rigid = np.eye(4)
+    rigid[:3, :3] = positioning.rotation
+    rigid[:3, 3] = positioning.translation_cm
+    return rigid @ local @ voxel_to_frame
 
 
 def plot_patient_entry_alignment_3d_pyvista(
-    mask_images,
-    positioning: PatientEntryTransformResult,
-    output_png=None,
-    output_html=None,
-    output_gltf=None,
-    include_patient_body=True,
-    body_mask_img=None,
-    ct_img=None,
-    patient_threshold_hu=-500.0,
-    structure_specs=None,
-    window_size=(1100, 850),
-    off_screen=True,
-    show=False,
+    mask_images, positioning: PatientEntryTransformResult, output_png=None,
+    output_html=None, output_gltf=None, include_patient_body=True,
+    body_mask_img=None, ct_img=None, patient_threshold_hu=-500.0,
+    structure_specs=None, window_size=(1400, 1000), off_screen=True, show=False,
+    ct_mode=None, ct_transfer_points=None, background="white", **scene_options,
 ):
-    """Render the aligned patient and beam-entry geometry with PyVista.
+    """Render the patient scene; see patient_visualization.render_patient_scene.
 
-    ``pyvista`` and ``scikit-image`` are optional dependencies imported only
-    inside this function. ``mask_images`` should map structure names to NIfTI
-    mask images on the same grid used to compute ``positioning``.
+    Coordinates in the PyVista scene are millimetres in the aligned MCNP frame.
+    OpenPINT positioning inputs continue to use centimetres.
     """
-    import pyvista as pv
-
-    if structure_specs is None:
-        structure_specs = [
-            ("BRAIN", "brain", "mediumseagreen", 0.10, 10),
-            ("BONE", "bone", "wheat", 0.12, 8),
-            ("SKIN", "skin material", "sandybrown", 0.08, 8),
-            ("GTV", "GTV", _GTV_COLOR, 0.50, 5),
-        ]
-
-    surfaces = []
-    if include_patient_body:
-        if body_mask_img is None:
-            if ct_img is None:
-                raise ValueError(
-                    "body_mask_img or ct_img is required when include_patient_body=True"
-                )
-            import nibabel as nib
-
-            body_mask_img = nib.Nifti1Image(
-                (ct_img.get_fdata() > patient_threshold_hu).astype(np.uint8),
-                ct_img.affine,
-            )
-        patient_surface = _nifti_mask_to_mcnp_surface(
-            body_mask_img,
-            positioning,
-            label="patient body",
-            color="lightblue",
-            opacity=0.08,
-            smooth_iterations=18,
-        )
-        if patient_surface is not None:
-            surfaces.append(patient_surface)
-
-    for name, label, color, opacity, smooth_iterations in structure_specs:
-        if name not in mask_images:
-            continue
-        surface = _nifti_mask_to_mcnp_surface(
-            mask_images[name],
-            positioning,
-            label=label,
-            color=color,
-            opacity=opacity,
-            smooth_iterations=smooth_iterations,
-        )
-        if surface is not None:
-            surfaces.append(surface)
-
-    plotter = pv.Plotter(
-        window_size=window_size,
-        off_screen=off_screen,
+    from OpenPINT.mcgenerator.patient_visualization import render_patient_scene
+    return render_patient_scene(
+        mask_images=mask_images, positioning=positioning, output_png=output_png,
+        output_html=output_html, output_gltf=output_gltf,
+        include_patient_body=include_patient_body, body_mask_img=body_mask_img,
+        ct_img=ct_img, patient_threshold_hu=patient_threshold_hu,
+        structure_specs=structure_specs, window_size=window_size,
+        off_screen=off_screen, show=show, ct_mode=ct_mode,
+        ct_transfer_points=ct_transfer_points, background=background, **scene_options,
     )
-    plotter.set_background("white")
-    plotter.enable_depth_peeling(number_of_peels=20, occlusion_ratio=0.0)
-
-    for surface in surfaces:
-        plotter.add_mesh(
-            surface["mesh"],
-            color=surface["color"],
-            opacity=surface["opacity"],
-            smooth_shading=True,
-            lighting=surface["label"] != "GTV",
-            label=surface["label"],
-        )
-
-    skin_point = positioning.skin_entry_mcnp_cm
-    tumor_point = positioning.tumor_mcnp_cm
-    beam_axis = positioning.beam_axis
-    depth_cm = np.linalg.norm(tumor_point - skin_point)
-    marker_radius = max(0.20, 0.12 * depth_cm)
-
-    plotter.add_mesh(
-        pv.Sphere(radius=marker_radius, center=skin_point),
-        color=_ENTRY_COLOR,
-        label="Skin entry / beam port",
-    )
-    plotter.add_mesh(
-        pv.Sphere(radius=0.85 * marker_radius, center=tumor_point),
-        color="black",
-        label="GTV centroid",
-    )
-
-    beam_start = skin_point - beam_axis * max(9.0, 4.0 * depth_cm)
-    beam_end = skin_point - beam_axis * max(0.8, 0.4 * depth_cm)
-    beam_vector = beam_end - beam_start
-    plotter.add_mesh(
-        pv.Arrow(
-            start=beam_start,
-            direction=beam_vector / np.linalg.norm(beam_vector),
-            scale=np.linalg.norm(beam_vector),
-        ),
-        color="royalblue",
-        label="upstream beam outside patient",
-    )
-
-    beam_path_start = beam_start
-    beam_path_end = tumor_point + beam_axis * max(8.0, 4.0 * depth_cm)
-    plotter.add_mesh(
-        pv.Line(beam_path_start, beam_path_end).tube(radius=0.025),
-        color="black",
-        label="beam axis through patient",
-    )
-
-    plotter.add_mesh(
-        pv.Line(skin_point, tumor_point).tube(radius=0.06),
-        color=_PATH_COLOR, label="Skin -> GTV",
-    )
-    legend_colors = {"patient body": "#4b7388", "brain": "#2e8b57",
-                     "bone": "#816128", "skin material": "#875424"}
-    legend_entries = [[surface["label"], legend_colors.get(surface["label"], surface["color"])]
-                      for surface in surfaces]
-    legend_entries.extend([["GTV centroid", "black", pv.Circle(resolution=40)],
-                           ["Skin entry / beam port", _ENTRY_COLOR, pv.Polygon(n_sides=4)],
-                           ["Skin -> GTV", _PATH_COLOR],
-                           ["Incoming beam", "royalblue"], ["Beam axis", "black"]])
-    plotter.add_legend(legend_entries, face="rectangle", bcolor="white", border=False,
-                       loc="upper right", size=(0.25, 0.29))
-    title = plotter.add_text("Aligned patient at BNCT beam port", position=(0.5, 0.95),
-                             viewport=True, font_size=16, color="black")
-    title.GetTextProperty().SetJustificationToCentered()
-    note = plotter.add_text("Foreground markers and cyan segment show true projected coordinates.",
-                            position=(0.5, 0.025), viewport=True, font_size=10, color="#444444")
-    note.GetTextProperty().SetJustificationToCentered()
-    plotter.show_axes()
-    plotter.enable_parallel_projection()
-
-    bounds = np.array([surface["mesh"].bounds for surface in surfaces])
-    if len(bounds):
-        lower = bounds[:, [0, 2, 4]].min(axis=0)
-        upper = bounds[:, [1, 3, 5]].max(axis=0)
-        view_center = (lower + upper) / 2
-        view_scale = 0.8 * np.max(upper - lower)
-    else:
-        view_center = 0.5 * (skin_point + tumor_point)
-        view_scale = max(12.0, 3.0 * depth_cm)
-    plotter.camera.position = tuple(view_center + np.array([30.0, -42.0, 24.0]))
-    plotter.camera.focal_point = tuple(view_center)
-    plotter.camera.up = (0.0, 1.0, 0.0)
-    plotter.camera.parallel_scale = view_scale
-    plotter.camera.SetWindowCenter(0.30, 0.0)
-    plotter.camera.clipping_range = (0.1, 1000.0)
-
-    _add_pyvista_entry_overlay(plotter, skin_point, tumor_point)
-
-    if output_gltf is not None:
-        output_gltf = Path(output_gltf)
-        output_gltf.parent.mkdir(parents=True, exist_ok=True)
-        plotter.export_gltf(str(output_gltf))
-
-    if output_html is not None:
-        output_html = Path(output_html)
-        output_html.parent.mkdir(parents=True, exist_ok=True)
-        plotter.export_html(str(output_html))
-
-    if output_png is not None:
-        output_png = Path(output_png)
-        output_png.parent.mkdir(parents=True, exist_ok=True)
-        plotter.show(screenshot=str(output_png), auto_close=not show)
-    elif show:
-        plotter.show()
-
-    return plotter
 
 
 def export_patient_entry_alignment_paraview(
-    mask_images,
-    positioning: PatientEntryTransformResult,
-    output_vtm,
-    include_patient_body=True,
-    body_mask_img=None,
-    ct_img=None,
-    patient_threshold_hu=-500.0,
-    structure_specs=None,
-    max_cells_per_block=20000,
-    output_stl_dir=None,
+    mask_images, positioning: PatientEntryTransformResult, output_vtm,
+    include_patient_body=True, body_mask_img=None, ct_img=None,
+    patient_threshold_hu=-500.0, structure_specs=None,
+    max_cells_per_block=20000, output_stl_dir=None, **scene_options,
 ):
-    """Export the aligned patient/beam scene as a ParaView-readable VTK multiblock.
-
-    The exported ``.vtm`` contains transformed structure surfaces plus explicit
-    beam, skin-entry, and GTV-centroid geometry. ParaView can render this with
-    publication-grade lighting, camera control, clipping planes, and high-DPI
-    image export without relying on PyVista screenshots.
-    """
-    import pyvista as pv
-
-    if structure_specs is None:
-        structure_specs = [
-            ("BRAIN", "brain", "mediumseagreen", 0.32, 10),
-            ("BONE", "bone", "wheat", 0.45, 8),
-            ("SKIN", "skin_material", "sandybrown", 0.35, 8),
-            ("GTV", "gtv", "crimson", 0.96, 5),
-        ]
-
-    blocks = pv.MultiBlock()
-
-    if include_patient_body:
-        if body_mask_img is None:
-            if ct_img is None:
-                raise ValueError(
-                    "body_mask_img or ct_img is required when include_patient_body=True"
-                )
-            import nibabel as nib
-
-            body_mask_img = nib.Nifti1Image(
-                (ct_img.get_fdata() > patient_threshold_hu).astype(np.uint8),
-                ct_img.affine,
-            )
-        patient_surface = _nifti_mask_to_mcnp_surface(
-            body_mask_img,
-            positioning,
-            label="patient_body",
-            color="lightblue",
-            opacity=0.08,
-            smooth_iterations=18,
-        )
-        if patient_surface is not None:
-            blocks["patient_body"] = _prepare_paraview_mesh(
-                patient_surface["mesh"],
-                max_cells=max_cells_per_block,
-            )
-
-    for name, label, color, opacity, smooth_iterations in structure_specs:
-        if name not in mask_images:
-            continue
-        surface = _nifti_mask_to_mcnp_surface(
-            mask_images[name],
-            positioning,
-            label=label,
-            color=color,
-            opacity=opacity,
-            smooth_iterations=smooth_iterations,
-        )
-        if surface is not None:
-            blocks[label] = _prepare_paraview_mesh(
-                surface["mesh"],
-                max_cells=max_cells_per_block,
-            )
-
-    skin_point = positioning.skin_entry_mcnp_cm
-    tumor_point = positioning.tumor_mcnp_cm
-    beam_axis = positioning.beam_axis
-    depth_cm = np.linalg.norm(tumor_point - skin_point)
-    marker_radius = max(0.20, 0.12 * depth_cm)
-
-    blocks["skin_entry_beam_port"] = _prepare_paraview_mesh(
-        pv.Sphere(radius=marker_radius, center=skin_point),
-        max_cells=max_cells_per_block,
+    """Export display meshes in the aligned MCNP frame in millimetres."""
+    from OpenPINT.mcgenerator.patient_visualization import export_patient_scene
+    return export_patient_scene(
+        mask_images=mask_images, positioning=positioning, output_vtm=output_vtm,
+        include_patient_body=include_patient_body, body_mask_img=body_mask_img,
+        ct_img=ct_img, patient_threshold_hu=patient_threshold_hu,
+        structure_specs=structure_specs, max_cells_per_block=max_cells_per_block,
+        output_stl_dir=output_stl_dir, **scene_options,
     )
-    blocks["gtv_centroid"] = _prepare_paraview_mesh(
-        pv.Sphere(radius=0.85 * marker_radius, center=tumor_point),
-        max_cells=max_cells_per_block,
-    )
-
-    beam_start = skin_point - beam_axis * max(12.0, 5.0 * depth_cm)
-    beam_end = tumor_point + beam_axis * max(12.0, 5.0 * depth_cm)
-    blocks["beam_axis"] = _prepare_paraview_mesh(
-        pv.Line(beam_start, beam_end).tube(radius=0.035),
-        max_cells=max_cells_per_block,
-    )
-
-    incoming_start = skin_point - beam_axis * max(9.0, 4.0 * depth_cm)
-    incoming_end = skin_point - beam_axis * max(0.8, 0.4 * depth_cm)
-    incoming_vector = incoming_end - incoming_start
-    blocks["incoming_beam_arrow"] = _prepare_paraview_mesh(
-        pv.Arrow(
-            start=incoming_start,
-            direction=incoming_vector / np.linalg.norm(incoming_vector),
-            scale=np.linalg.norm(incoming_vector),
-        ),
-        max_cells=max_cells_per_block,
-    )
-    blocks["skin_to_gtv"] = _prepare_paraview_mesh(
-        pv.Line(skin_point, tumor_point).tube(radius=0.05),
-        max_cells=max_cells_per_block,
-    )
-
-    output_vtm = Path(output_vtm)
-    output_vtm.parent.mkdir(parents=True, exist_ok=True)
-    blocks.save(str(output_vtm))
-
-    if output_stl_dir is not None:
-        output_stl_dir = Path(output_stl_dir)
-        output_stl_dir.mkdir(parents=True, exist_ok=True)
-        for index in range(blocks.n_blocks):
-            name = blocks.get_block_name(index)
-            mesh = blocks[index]
-            if mesh is None:
-                continue
-            mesh.save(str(output_stl_dir / f"{name}.stl"))
-
-    return blocks
 
 
 class _ProjectedEntryOverlay(Artist):
